@@ -1,0 +1,138 @@
+import { CATEGORIES, type CategoryId, type Place } from '../lib/places'
+import { formatDistance, type MeetingPlan } from '../lib/geo'
+import { CATEGORY_COLORS } from '../lib/colors'
+
+interface Props {
+  plan: MeetingPlan
+  categories: CategoryId[]
+  onToggleCategory: (id: CategoryId) => void
+  nearbyRadius: number | null
+  onNearbyRadius: (r: number | null) => void
+  places: Place[]
+  loading: boolean
+  error: string | null
+  onRetry: () => void
+  selectedPlaceId: string | null
+  onSelectPlace: (id: string) => void
+}
+
+const RADII = [500, 1000, 2000, 5000]
+const SHOW = 80
+
+function areaNote(plan: MeetingPlan): string {
+  const a = plan.area
+  if (a.kind === 'polygon') return `Inside the shape connecting everyone (${a.areaKm2 < 1 ? a.areaKm2.toFixed(2) : a.areaKm2.toFixed(1)} km²)`
+  switch (a.reason) {
+    case 'two-people':
+      return `Within ${formatDistance(a.radiusM)} of the middle. Two addresses make a line, not a shape, so we search a circle.`
+    case 'in-a-line':
+      return `Within ${formatDistance(a.radiusM)} of the middle. Everyone is roughly in a line, so we search a circle.`
+    case 'too-large':
+      return `Within ${formatDistance(a.radiusM)} of the middle. The full shape is too big to search all at once.`
+    default:
+      return `Within ${formatDistance(a.radiusM)} of the middle`
+  }
+}
+
+export function PlacesPanel(props: Props) {
+  const { plan, categories, places, loading, error } = props
+  const counts = new Map<CategoryId, number>()
+  for (const p of places) counts.set(p.category, (counts.get(p.category) ?? 0) + 1)
+
+  return (
+    <section className="panel-section">
+      <div className="section-head">
+        <h2>Places in the middle</h2>
+        {!loading && !error && <span className="count">{places.length}</span>}
+      </div>
+
+      <div className="chips" role="group" aria-label="Kinds of places">
+        {CATEGORIES.map((c) => {
+          const on = categories.includes(c.id)
+          return (
+            <button
+              key={c.id}
+              type="button"
+              className={`chip ${on ? 'on' : ''}`}
+              style={{ '--chip': CATEGORY_COLORS[c.id] } as React.CSSProperties}
+              aria-pressed={on}
+              onClick={() => props.onToggleCategory(c.id)}
+            >
+              <span aria-hidden="true">{c.emoji}</span> {c.label}
+              {on && counts.get(c.id) ? <span className="chip-n">{counts.get(c.id)}</span> : null}
+            </button>
+          )
+        })}
+      </div>
+
+      <div className="area-row">
+        <label className="muted small" htmlFor="area-select">
+          Search
+        </label>
+        <select
+          id="area-select"
+          value={props.nearbyRadius ?? 'auto'}
+          onChange={(e) => props.onNearbyRadius(e.target.value === 'auto' ? null : Number(e.target.value))}
+        >
+          <option value="auto">The whole middle area</option>
+          {RADII.map((r) => (
+            <option key={r} value={r}>
+              Within {formatDistance(r)} of the middle
+            </option>
+          ))}
+        </select>
+      </div>
+      <p className="muted small area-note">{areaNote(plan)}</p>
+
+      {categories.length === 0 ? (
+        <p className="empty">Pick a kind of place above.</p>
+      ) : loading ? (
+        <ul className="place-list" aria-busy="true">
+          {Array.from({ length: 5 }, (_, i) => (
+            <li key={i} className="place skeleton" />
+          ))}
+        </ul>
+      ) : error ? (
+        <div className="empty">
+          <p>{error}</p>
+          <button type="button" className="btn-ghost" onClick={props.onRetry}>
+            Try again
+          </button>
+        </div>
+      ) : places.length === 0 ? (
+        <p className="empty">Nothing found here. Try more kinds of places, or search a wider circle.</p>
+      ) : (
+        <ul className="place-list">
+          {places.slice(0, SHOW).map((p) => {
+            const cat = CATEGORIES.find((c) => c.id === p.category)!
+            return (
+              <li key={p.id}>
+                <button
+                  type="button"
+                  className={`place ${p.id === props.selectedPlaceId ? 'selected' : ''}`}
+                  onClick={() => props.onSelectPlace(p.id)}
+                >
+                  <span className="place-dot" style={{ background: `${CATEGORY_COLORS[p.category]}1f` }} aria-hidden="true">
+                    {cat.emoji}
+                  </span>
+                  <span className="place-body">
+                    <span className="place-name">{p.name}</span>
+                    <span className="place-meta">
+                      {p.cuisine ?? cat.one}
+                      {p.address ? ` · ${p.address}` : ''}
+                    </span>
+                  </span>
+                  <span className="place-dist">{formatDistance(p.distanceM)}</span>
+                </button>
+              </li>
+            )
+          })}
+          {places.length > SHOW && (
+            <li className="muted small more">Showing the {SHOW} closest to the middle of {places.length}.</li>
+          )}
+        </ul>
+      )}
+      <p className="credit">Place data © OpenStreetMap contributors</p>
+    </section>
+  )
+}
