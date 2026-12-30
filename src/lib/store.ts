@@ -1,0 +1,199 @@
+import { createClient, type SupabaseClient } from '@supabase/supabase-js'
+
+export interface Participant {
+  id: string
+  name: string
+  label: string // the address as chosen from autocomplete
+  lat: number
+  lng: number
+  created_at: string
+}
+
+export interface Session {
+  id: string
+  title: string | null
+  participants: Participant[]
+}
+
+export interface NewParticipant {
+  name: string
+  label: string
+  lat: number
+  lng: number
+}
+
+/** Everything the UI needs from storage. Supabase in production; the browser when no keys are set. */
+export interface SessionStore {
+  readonly mode: 'supabase' | 'local'
+  createSession(title: string | null): Promise<string>
+  getSession(id: string): Promise<Session | null>
+  addParticipant(sessionId: string, p: NewParticipant): Promise<Participant>
+  removeParticipant(sessionId: string, participantId: string): Promise<void>
+  /** Calls back whenever someone else changes the session. Returns an unsubscribe function. */
+  subscribe(sessionId: string, onChange: () => void): () => void
+}
+
+export const MAX_PARTICIPANTS = 20
+
+// ---------------------------------------------------------------- Supabase
+
+/**
+ * The tables are locked down: the browser can only call the functions in
+ * supabase/schema.sql, each of which needs the session id. So a session's
+ * addresses are visible only to people who have its link.
+ *
+ * Live updates use a Realtime broadcast channel per session: whoever makes a
+ * change pings the channel and everyone else re-reads the session.
+ */
+class SupabaseStore implements SessionStore {
+  readonly mode = 'supabase' as const
+  private client: SupabaseClient
+
+  constructor(url: string, anonKey: string) {
+    this.client = createClient(url, anonKey, { auth: { persistSession: false } })
+  }
+
+  async createSession(title: string | null) {
+    const { data, error } = await this.client.rpc('create_session', { p_title: title })
+    if (error) throw new Error(error.message)
+    return data as string
+  }
+
+  async getSession(id: string) {
+    const { data, error } = await this.client.rpc('get_session', { p_session: id })
+    if (error) throw new Error(error.message)
+    return (data as Session | null) ?? null
+  }
+
+  async addParticipant(sessionId: string, p: NewParticipant) {
+    const { data, error } = await this.client.rpc('add_participant', {
+      p_session: sessionId,
+      p_name: p.name,
+      p_label: p.label,
+      p_lat: p.lat,
+      p_lng: p.lng,
+    })
+    if (error) throw new Error(error.message)
+    await this.ping(sessionId)
+    return data as Participant
+  }
+
+  async removeParticipant(sessionId: string, participantId: string) {
+    const { error } = await this.client.rpc('remove_participant', {
+      p_session: sessionId,
+      p_participant: participantId,
+    })
+    if (error) throw new Error(error.message)
+    await this.ping(sessionId)
+  }
+
+  /**
+   * One channel per session for the life of the page. Listeners come and go;
+   * the channel stays, which avoids tearing it down and re-joining the same
+   * topic (React mounts effects twice in development).
+   */
+  private channels = new Map<string, { ch: ReturnType<SupabaseClient['channel']>; listeners: Set<() => void> }>()
+
+  private channelFor(sessionId: string) {
+    let entry = this.channels.get(sessionId)
+    if (!entry) {
+      const listeners = new Set<() => void>()
+      const ch = this.client
+        .channel(`midway:${sessionId}`, { config: { broadcast: { self: false } } })
+        .on('broadcast', { event: 'changed' }, () => listeners.forEach((fn) => fn()))
+      ch.subscribe()
+      entry = { ch, listeners }
+      this.channels.set(sessionId, entry)
+    }
+    return entry
+  }
+
+  private async ping(sessionId: string) {
+    const entry = this.channels.get(sessionId)
+    if (entry) await entry.ch.send({ type: 'broadcast', event: 'changed', payload: {} })
+  }
+
+  subscribe(sessionId: string, onChange: () => void) {
+    const { listeners } = this.channelFor(sessionId)
+    listeners.add(onChange)
+    // A safety net in case a broadcast is missed (phone asleep, flaky network).
+    const poll = window.setInterval(onChange, 20_000)
+    const onFocus = () => onChange()
+    window.addEventListener('focus', onFocus)
+    return () => {
+      listeners.delete(onChange)
+      window.clearInterval(poll)
+      window.removeEventListener('focus', onFocus)
+    }
+  }
+}
+
+// ---------------------------------------------------------------- Local
+
+/** Keeps sessions in this browser's storage. Other tabs on this device stay in sync. */
+class LocalStore implements SessionStore {
+  readonly mode = 'local' as const
+  private key = (id: string) => `midway:session:${id}`
+
+  private read(id: string): Session | null {
+    const raw = localStorage.getItem(this.key(id))
+    return raw ? (JSON.parse(raw) as Session) : null
+  }
+
+  private write(s: Session) {
+    localStorage.setItem(this.key(s.id), JSON.stringify(s))
+  }
+
+  async createSession(title: string | null) {
+    const id = crypto.randomUUID()
+    this.write({ id, title, participants: [] })
+    return id
+  }
+
+  async getSession(id: string) {
+    return this.read(id)
+  }
+
+  async addParticipant(sessionId: string, p: NewParticipant) {
+    const s = this.read(sessionId)
+    if (!s) throw new Error('This meetup no longer exists.')
+    if (s.participants.length >= MAX_PARTICIPANTS) throw new Error(`A meetup can have up to ${MAX_PARTICIPANTS} people.`)
+    const participant: Participant = { ...p, id: crypto.randomUUID(), created_at: new Date().toISOString() }
+    s.participants.push(participant)
+    this.write(s)
+    return participant
+  }
+
+  async removeParticipant(sessionId: string, participantId: string) {
+    const s = this.read(sessionId)
+    if (!s) return
+    s.participants = s.participants.filter((p) => p.id !== participantId)
+    this.write(s)
+  }
+
+  subscribe(sessionId: string, onChange: () => void) {
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === this.key(sessionId)) onChange()
+    }
+    window.addEventListener('storage', onStorage)
+    return () => window.removeEventListener('storage', onStorage)
+  }
+}
+
+const url = import.meta.env.VITE_SUPABASE_URL as string | undefined
+const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined
+
+export const store: SessionStore = url && anonKey ? new SupabaseStore(url, anonKey) : new LocalStore()
+
+/** Remembers which entry in a session is "you", so the UI can label it. */
+export const me = {
+  get(sessionId: string): string | null {
+    return localStorage.getItem(`midway:me:${sessionId}`)
+  },
+  set(sessionId: string, participantId: string) {
+    localStorage.setItem(`midway:me:${sessionId}`, participantId)
+  },
+  clear(sessionId: string) {
+    localStorage.removeItem(`midway:me:${sessionId}`)
+  },
+}
