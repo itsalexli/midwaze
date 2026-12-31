@@ -1,9 +1,12 @@
 import { distanceMeters, pointInPolygon, type LatLng, type SearchArea } from './geo'
 
 /**
- * Finds places inside the search area. The browser sends the area and the
- * categories to /api/places, which queries OpenStreetMap through the Overpass
- * API (see api/places.ts) and returns the raw results to parse here.
+ * Finds places inside the search area with the Overpass API (OpenStreetMap).
+ *
+ * The browser asks the public Overpass servers directly first: they allow it,
+ * and they answer people's own browsers far more reliably than they answer
+ * cloud servers (which some of them block or rate-limit). If none of them
+ * answers, it falls back to this site's /api/places function.
  */
 
 export type CategoryId = 'restaurant' | 'cafe' | 'fun'
@@ -80,6 +83,7 @@ export function parsePlaces(elements: OverpassElement[], midpoint: LatLng, area:
     // Ways and relations are matched by any part touching the area; keep only
     // those whose centre is actually inside the shape.
     if (area.kind === 'polygon' && !pointInPolygon(location, area.ring)) continue
+    if (area.kind === 'circle' && distanceMeters(location, area.center) > area.radiusM * 1.02) continue
     // The same business is sometimes mapped twice (a node and a building).
     const dedupeKey = `${tags.name.toLowerCase()}|${lat.toFixed(3)}|${lng.toFixed(3)}`
     if (seen.has(dedupeKey)) continue
@@ -101,13 +105,71 @@ export function parsePlaces(elements: OverpassElement[], midpoint: LatLng, area:
   return places.sort((a, b) => a.distanceM - b.distanceM)
 }
 
-export async function findPlaces(
+/** Kept in sync with FILTERS in api/places.ts. */
+const FILTERS: Record<CategoryId, string[]> = {
+  restaurant: ['["amenity"="restaurant"]'],
+  cafe: ['["amenity"="cafe"]'],
+  fun: [
+    '["amenity"~"^(cinema|theatre|arts_centre)$"]',
+    '["leisure"~"^(bowling_alley|escape_game|amusement_arcade|miniature_golf)$"]',
+    '["tourism"~"^(museum|gallery)$"]',
+  ],
+}
+
+const DIRECT_ENDPOINTS = [
+  'https://overpass.openstreetmap.fr/api/interpreter',
+  'https://overpass-api.de/api/interpreter',
+  'https://maps.mail.ru/osm/tools/overpass/api/interpreter',
+  'https://overpass.private.coffee/api/interpreter',
+]
+
+const areaFilter = (area: SearchArea) =>
+  area.kind === 'circle'
+    ? `(around:${Math.round(area.radiusM)},${area.center.lat.toFixed(5)},${area.center.lng.toFixed(5)})`
+    : `(poly:"${area.ring.map((p) => `${p.lat.toFixed(5)} ${p.lng.toFixed(5)}`).join(' ')}")`
+
+/**
+ * One Overpass query. With `wide`, it returns everything in the search area
+ * first, then the extra places in the wider circle, all in a single round trip.
+ */
+export function buildQuery(area: SearchArea, categories: CategoryId[], wide?: SearchArea): string {
+  const set = (a: SearchArea) =>
+    [...categories].sort().flatMap((c) => FILTERS[c].map((f) => `nwr${f}["name"]${areaFilter(a)};`)).join('')
+  if (!wide) return `[out:json][timeout:25];(${set(area)});out center tags 400;`
+  return `[out:json][timeout:25];(${set(area)})->.a;.a out center tags 400;(${set(wide)})->.b;(.b; - .a;);out center tags 300;`
+}
+
+/** Asks every public server at once and returns the first proper answer. */
+async function askDirect(query: string, signal?: AbortSignal): Promise<OverpassElement[]> {
+  const ctrl = new AbortController()
+  const stop = () => ctrl.abort()
+  signal?.addEventListener('abort', stop)
+  const timer = window.setTimeout(stop, 20_000)
+  try {
+    return await Promise.any(
+      DIRECT_ENDPOINTS.map(async (endpoint) => {
+        // A form-encoded POST is a "simple" request: no CORS preflight needed.
+        const res = await fetch(endpoint, { method: 'POST', body: new URLSearchParams({ data: query }), signal: ctrl.signal })
+        const text = await res.text()
+        if (!res.ok || !text.trimStart().startsWith('{')) throw new Error(`${endpoint}: ${res.status}`)
+        const data = JSON.parse(text) as { elements?: OverpassElement[]; remark?: string }
+        if (!data.elements || data.remark?.includes('runtime error')) throw new Error(`${endpoint}: bad answer`)
+        return data.elements
+      }),
+    )
+  } finally {
+    window.clearTimeout(timer)
+    signal?.removeEventListener('abort', stop)
+    ctrl.abort() // cancel the slower servers
+  }
+}
+
+async function askServer(
   area: SearchArea,
-  midpoint: LatLng,
   categories: CategoryId[],
+  wide: SearchArea | undefined,
   signal?: AbortSignal,
-): Promise<Place[]> {
-  if (categories.length === 0) return []
+): Promise<OverpassElement[]> {
   // Rounded so friends looking at the same meetup make identical, cacheable requests.
   const round = (p: LatLng) => ({ lat: +p.lat.toFixed(5), lng: +p.lng.toFixed(5) })
   const compact =
@@ -115,17 +177,112 @@ export async function findPlaces(
       ? { kind: 'circle', center: round(area.center), radiusM: Math.round(area.radiusM) }
       : { kind: 'polygon', ring: area.ring.map(round) }
   const params = new URLSearchParams({ area: JSON.stringify(compact), categories: [...categories].sort().join(',') })
-  // The public OpenStreetMap servers are sometimes briefly overloaded, so try
-  // up to three times before giving up.
-  let lastError = 'The places service is busy right now.'
-  for (let attempt = 0; attempt < 3; attempt++) {
-    if (attempt > 0) await new Promise((r) => setTimeout(r, 1500 * attempt))
-    signal?.throwIfAborted()
-    const res = await fetch(`/api/places?${params}`, { signal })
-    const data = (await res.json().catch(() => ({}))) as { elements?: OverpassElement[]; error?: string }
-    if (res.ok && data.elements) return parsePlaces(data.elements, midpoint, area)
-    lastError = data.error ?? lastError
-    if (res.status === 400) break // a bad request won't get better by retrying
+  if (wide?.kind === 'circle') params.set('widen', String(Math.round(wide.radiusM)))
+  const res = await fetch(`/api/places?${params}`, { signal })
+  const data = (await res.json().catch(() => ({}))) as { elements?: OverpassElement[]; error?: string }
+  if (res.ok && data.elements) return data.elements
+  throw new Error(data.error ?? 'The places service is busy right now.')
+}
+
+/** Results are kept for a day in the browser, so reopening a meetup is instant. */
+const CACHE_MS = 24 * 60 * 60 * 1000
+const memory = new Map<string, OverpassElement[]>()
+function cached(query: string): OverpassElement[] | undefined {
+  if (memory.has(query)) return memory.get(query)
+  try {
+    const raw = localStorage.getItem(`midway:places:${query}`)
+    if (!raw) return undefined
+    const { at, elements } = JSON.parse(raw) as { at: number; elements: OverpassElement[] }
+    if (Date.now() - at > CACHE_MS) return undefined
+    memory.set(query, elements)
+    return elements
+  } catch {
+    return undefined
   }
-  throw new Error(lastError)
+}
+function remember(query: string, elements: OverpassElement[]) {
+  memory.set(query, elements)
+  try {
+    localStorage.setItem(`midway:places:${query}`, JSON.stringify({ at: Date.now(), elements }))
+  } catch {
+    // Storage full: drop old entries and carry on without saving.
+    for (const k of Object.keys(localStorage)) if (k.startsWith('midway:places:')) localStorage.removeItem(k)
+  }
+}
+
+async function fetchElements(
+  area: SearchArea,
+  categories: CategoryId[],
+  wide: SearchArea | undefined,
+  signal?: AbortSignal,
+): Promise<OverpassElement[]> {
+  const query = buildQuery(area, categories, wide)
+  const hit = cached(query)
+  if (hit) return hit
+  let lastError: unknown
+  // Two rounds: every public server directly, then this site's own function.
+  for (let attempt = 0; attempt < 2; attempt++) {
+    if (attempt > 0) await new Promise((r) => setTimeout(r, 1200))
+    signal?.throwIfAborted()
+    try {
+      const elements = await askDirect(query, signal)
+      remember(query, elements)
+      return elements
+    } catch (err) {
+      signal?.throwIfAborted()
+      lastError = err
+    }
+    try {
+      const elements = await askServer(area, categories, wide, signal)
+      remember(query, elements)
+      return elements
+    } catch (err) {
+      signal?.throwIfAborted()
+      lastError = err
+    }
+  }
+  throw new Error(
+    lastError instanceof Error && !(lastError instanceof AggregateError) && lastError.name !== 'TypeError'
+      ? lastError.message
+      : 'The places service is busy right now. Try again in a minute.',
+  )
+}
+
+/** Places inside the area, closest to the midpoint first. */
+export async function findPlaces(
+  area: SearchArea,
+  midpoint: LatLng,
+  categories: CategoryId[],
+  signal?: AbortSignal,
+): Promise<Place[]> {
+  if (categories.length === 0) return []
+  return parsePlaces(await fetchElements(area, categories, undefined, signal), midpoint, area)
+}
+
+/**
+ * Places in the area; if there are fewer than `min`, the smallest of the
+ * `steps` circles around the midpoint that has at least `min` (or the widest).
+ * Fetched in one request.
+ */
+export async function findPlacesOrWiden(
+  area: SearchArea,
+  midpoint: LatLng,
+  categories: CategoryId[],
+  min: number,
+  steps: number[],
+  signal?: AbortSignal,
+): Promise<{ area: SearchArea; places: Place[] }> {
+  if (categories.length === 0) return { area, places: [] }
+  const widest = steps[steps.length - 1]
+  const wide: SearchArea | undefined = widest ? { kind: 'circle', center: midpoint, radiusM: widest, reason: 'widened' } : undefined
+  const elements = await fetchElements(area, categories, wide, signal)
+  const inArea = parsePlaces(elements, midpoint, area)
+  if (!wide || inArea.length >= min) return { area, places: inArea }
+  const all = parsePlaces(elements, midpoint, wide)
+  if (all.length <= inArea.length) return { area, places: inArea }
+  const radiusM = steps.find((r) => all.filter((p) => p.distanceM <= r).length >= min) ?? widest
+  return {
+    area: { kind: 'circle', center: midpoint, radiusM, reason: 'widened' },
+    places: all.filter((p) => p.distanceM <= radiusM),
+  }
 }

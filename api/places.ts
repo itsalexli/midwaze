@@ -1,3 +1,4 @@
+import https from 'node:https'
 /**
  * GET /api/places?area=<json>&categories=restaurant,cafe,fun
  * Finds restaurants, cafés and things to do inside the search area through
@@ -8,6 +9,7 @@
 // Public Overpass servers come and go, so ask several at once and take the
 // first proper answer.
 const ENDPOINTS = [
+  'https://overpass.openstreetmap.fr/api/interpreter',
   'https://overpass-api.de/api/interpreter',
   'https://maps.mail.ru/osm/tools/overpass/api/interpreter',
   'https://overpass.private.coffee/api/interpreter',
@@ -50,27 +52,60 @@ function parseArea(a: unknown): Area | null {
   return null
 }
 
-function buildQuery(area: Area, categories: string[]): string {
-  const where =
-    area.kind === 'circle'
-      ? `(around:${Math.round(area.radiusM)},${area.center.lat.toFixed(6)},${area.center.lng.toFixed(6)})`
-      : `(poly:"${area.ring.map((p) => `${p.lat.toFixed(6)} ${p.lng.toFixed(6)}`).join(' ')}")`
-  const lines = categories.flatMap((c) => FILTERS[c].map((f) => `nwr${f}["name"]${where};`))
-  return `[out:json][timeout:25];(${lines.join('')});out center tags 400;`
+const where = (area: Area) =>
+  area.kind === 'circle'
+    ? `(around:${Math.round(area.radiusM)},${area.center.lat.toFixed(5)},${area.center.lng.toFixed(5)})`
+    : `(poly:"${area.ring.map((p) => `${p.lat.toFixed(5)} ${p.lng.toFixed(5)}`).join(' ')}")`
+
+/** Same query as buildQuery in src/lib/places.ts. */
+function buildQuery(area: Area, categories: string[], wide?: Area): string {
+  const set = (a: Area) => [...categories].sort().flatMap((c) => FILTERS[c].map((f) => `nwr${f}["name"]${where(a)};`)).join('')
+  if (!wide) return `[out:json][timeout:25];(${set(area)});out center tags 400;`
+  return `[out:json][timeout:25];(${set(area)})->.a;.a out center tags 400;(${set(wide)})->.b;(.b; - .a;);out center tags 300;`
+}
+
+/**
+ * POST a query with Node's https module rather than fetch(): overpass-api.de
+ * answers 406 to Node's fetch (it dislikes its default headers) but accepts a
+ * plain request like this one.
+ */
+function post(endpoint: string, body: string, signal: AbortSignal): Promise<{ status: number; text: string }> {
+  return new Promise((resolve, reject) => {
+    const req = https.request(
+      endpoint,
+      {
+        method: 'POST',
+        headers: {
+          'User-Agent': UA,
+          Accept: '*/*',
+          'Content-Type': 'application/x-www-form-urlencoded',
+          'Content-Length': Buffer.byteLength(body),
+        },
+        signal,
+      },
+      (res) => {
+        let text = ''
+        res.setEncoding('utf8')
+        res.on('data', (chunk: string) => (text += chunk))
+        res.on('end', () => resolve({ status: res.statusCode ?? 0, text }))
+        res.on('error', reject)
+      },
+    )
+    req.on('error', reject)
+    req.end(body)
+  })
 }
 
 async function ask(endpoint: string, query: string, signal: AbortSignal): Promise<string> {
-  const res = await fetch(endpoint, {
-    method: 'POST',
-    body: new URLSearchParams({ data: query }),
-    headers: { 'User-Agent': UA, Accept: '*/*' },
-    signal,
+  const host = new URL(endpoint).host
+  const started = Date.now()
+  const { status, text } = await post(endpoint, new URLSearchParams({ data: query }).toString(), signal).catch((e: Error) => {
+    throw new Error(`${host}: ${e.name} after ${Date.now() - started} ms`)
   })
-  const text = await res.text()
   // Overloaded servers answer with an HTML or XML error page instead of JSON.
-  if (!res.ok || !text.trimStart().startsWith('{')) throw new Error(`${endpoint}: ${res.status}`)
+  if (status !== 200 || !text.trimStart().startsWith('{')) throw new Error(`${host}: HTTP ${status}`)
   const parsed = JSON.parse(text) as { remark?: string }
-  if (parsed.remark?.includes('runtime error')) throw new Error(`${endpoint}: ${parsed.remark}`)
+  if (parsed.remark?.includes('runtime error')) throw new Error(`${host}: ${parsed.remark.slice(0, 80)}`)
   return text
 }
 
@@ -87,7 +122,13 @@ export async function GET(request: Request): Promise<Response> {
   if (!area) return json({ error: 'That search area is not valid or is too large.' }, 400)
   if (categories.length === 0) return json({ elements: [] })
 
-  const query = buildQuery(area, categories)
+  const widenM = Number(url.searchParams.get('widen'))
+  const center = area.kind === 'circle' ? area.center : area.ring[0]
+  const wide: Area | undefined =
+    widenM > 0 && widenM <= 10_000
+      ? { kind: 'circle', center: area.kind === 'circle' ? area.center : center, radiusM: widenM }
+      : undefined
+  const query = buildQuery(area, categories, wide)
   const ctrl = new AbortController()
   const timer = setTimeout(() => ctrl.abort(), 28_000)
   try {
@@ -99,8 +140,10 @@ export async function GET(request: Request): Promise<Response> {
         'cache-control': 'public, s-maxage=3600, stale-while-revalidate=86400',
       },
     })
-  } catch {
-    return json({ error: 'The places service is busy right now. Try again in a minute.' }, 503)
+  } catch (err) {
+    // Say which servers failed and how, to make outages easy to diagnose.
+    const reasons = err instanceof AggregateError ? err.errors.map((e) => String(e?.message ?? e)) : [String(err)]
+    return json({ error: 'The places service is busy right now. Try again in a minute.', tried: reasons }, 503)
   } finally {
     clearTimeout(timer)
     ctrl.abort() // stop the slower servers

@@ -148,7 +148,7 @@ export function destination(start: LatLng, distanceM: number, bearingDeg: number
 
 export type SearchArea =
   | { kind: 'polygon'; ring: LatLng[]; areaKm2: number }
-  | { kind: 'circle'; center: LatLng; radiusM: number; reason: 'two-people' | 'in-a-line' | 'too-large' | 'nearby' }
+  | { kind: 'circle'; center: LatLng; radiusM: number; reason: 'two-people' | 'in-a-line' | 'too-large' | 'nearby' | 'widened' }
 
 export interface MeetingPlan {
   midpoint: LatLng

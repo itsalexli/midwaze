@@ -2,8 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AddPersonForm } from './AddPersonForm'
 import { MeetMap } from './MeetMap'
 import { PlacesPanel } from './PlacesPanel'
-import { formatDistance, planMeeting } from '../lib/geo'
-import { findPlaces, type CategoryId, type Place } from '../lib/places'
+import { distanceMeters, formatDistance, planMeeting, type SearchArea } from '../lib/geo'
+import { findPlaces, findPlacesOrWiden, type CategoryId, type Place } from '../lib/places'
 import { me, store, MAX_PARTICIPANTS, type Session } from '../lib/store'
 import { colorFor } from '../lib/colors'
 import type { AddressSuggestion } from '../lib/geocode'
@@ -11,6 +11,23 @@ import type { AddressSuggestion } from '../lib/geocode'
 interface Props {
   sessionId: string
   onHome: () => void
+}
+
+/** If the middle itself has fewer places than this, search wider circles. */
+const MIN_RESULTS = 8
+const WIDEN_STEPS_M = [2000, 3000, 4500]
+
+/** True on phone-sized screens, where the layout becomes one scrolling page. */
+function usePhoneLayout() {
+  const query = '(max-width: 820px)'
+  const [phone, setPhone] = useState(() => window.matchMedia(query).matches)
+  useEffect(() => {
+    const mq = window.matchMedia(query)
+    const onChange = () => setPhone(mq.matches)
+    mq.addEventListener('change', onChange)
+    return () => mq.removeEventListener('change', onChange)
+  }, [])
+  return phone
 }
 
 export function SessionView({ sessionId, onHome }: Props) {
@@ -23,16 +40,52 @@ export function SessionView({ sessionId, onHome }: Props) {
   const [places, setPlaces] = useState<Place[]>([])
   const [placesLoading, setPlacesLoading] = useState(false)
   const [placesError, setPlacesError] = useState<string | null>(null)
+  const [placesSlow, setPlacesSlow] = useState(false)
   const [retry, setRetry] = useState(0)
   const [selectedPlaceId, setSelectedPlaceId] = useState<string | null>(null)
   const [copied, setCopied] = useState(false)
   const [tab, setTab] = useState<'people' | 'places'>('people')
+  const [searchedArea, setSearchedArea] = useState<SearchArea | null>(null)
+  const [mapExpanded, setMapExpanded] = useState(false)
+  const phone = usePhoneLayout()
   const scrollRef = useRef<HTMLDivElement>(null)
+  const tabsRef = useRef<HTMLElement>(null)
+  const mapRef = useRef<HTMLElement>(null)
+
   useEffect(() => {
     // Braces matter: scrollTo() returns a Promise in newer browsers, and an
     // effect must not return anything but a cleanup function.
-    scrollRef.current?.scrollTo({ top: 0 })
-  }, [tab])
+    if (!phone) {
+      scrollRef.current?.scrollTo({ top: 0 })
+      return
+    }
+    // On phones the whole page scrolls. If the tabs are stuck to the top,
+    // bring the start of the new tab's content into view.
+    const tabs = tabsRef.current
+    const header = document.querySelector('.side-header')
+    if (!tabs || !header) return
+    const stuckAt = header.getBoundingClientRect().height
+    if (tabs.getBoundingClientRect().top <= stuckAt + 1) {
+      const contentTop = window.scrollY + (scrollRef.current?.getBoundingClientRect().top ?? 0) - stuckAt - tabs.offsetHeight
+      window.scrollTo({ top: Math.max(0, contentTop) })
+    }
+  }, [tab, phone])
+
+  // A full-screen map should not let the page scroll underneath it.
+  useEffect(() => {
+    if (!mapExpanded) return
+    const prev = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setMapExpanded(false)
+    window.addEventListener('keydown', onKey)
+    return () => {
+      document.body.style.overflow = prev
+      window.removeEventListener('keydown', onKey)
+    }
+  }, [mapExpanded])
+  useEffect(() => {
+    if (!phone) setMapExpanded(false)
+  }, [phone])
 
   const refresh = useCallback(async () => {
     try {
@@ -69,25 +122,45 @@ export function SessionView({ sessionId, onHome }: Props) {
   useEffect(() => {
     if (!searchKey || !plan) {
       setPlaces([])
+      setSearchedArea(null)
       return
     }
     const ctrl = new AbortController()
     setPlacesLoading(true)
     setPlacesError(null)
+    setPlacesSlow(false)
+    const slowTimer = window.setTimeout(() => setPlacesSlow(true), 5000)
     const t = window.setTimeout(async () => {
       try {
-        const found = await findPlaces(plan.area, plan.midpoint, categories, ctrl.signal)
+        let area: SearchArea = plan.area
+        let found: Place[]
+        if (nearbyRadius === null) {
+          // Suburbs often have nothing right at the middle, so the same request
+          // also fetches a wider circle to fall back on.
+          const reach =
+            area.kind === 'circle' ? area.radiusM : Math.max(...area.ring.map((p) => distanceMeters(p, plan.midpoint)))
+          const steps = WIDEN_STEPS_M.filter((r) => r > reach)
+          ;({ area, places: found } = await findPlacesOrWiden(area, plan.midpoint, categories, MIN_RESULTS, steps, ctrl.signal))
+        } else {
+          found = await findPlaces(area, plan.midpoint, categories, ctrl.signal)
+        }
         setPlaces(found)
+        setSearchedArea(area)
       } catch (err) {
         if (!ctrl.signal.aborted)
           setPlacesError(err instanceof Error && err.name !== 'TypeError' ? err.message : 'The places service is busy right now.')
       } finally {
-        if (!ctrl.signal.aborted) setPlacesLoading(false)
+        window.clearTimeout(slowTimer)
+        if (!ctrl.signal.aborted) {
+          setPlacesLoading(false)
+          setPlacesSlow(false)
+        }
       }
     }, 400)
     return () => {
       ctrl.abort()
       window.clearTimeout(t)
+      window.clearTimeout(slowTimer)
     }
     // searchKey captures everything that matters in plan and categories.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -140,6 +213,14 @@ export function SessionView({ sessionId, onHome }: Props) {
     setSelectedPlaceId(id)
   }
 
+  // Picking from the list on a phone: bring the map into view to show it.
+  const selectPlaceFromList = (id: string) => {
+    setSelectedPlaceId(id)
+    if (phone && mapRef.current && mapRef.current.getBoundingClientRect().bottom < 120) {
+      mapRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    }
+  }
+
   if (loadState === 'loading') {
     return <div className="center-screen"><span className="spinner big" /></div>
   }
@@ -185,7 +266,7 @@ export function SessionView({ sessionId, onHome }: Props) {
           </p>
         )}
 
-        <nav className="tabs" aria-label="Panels">
+        <nav className="tabs" aria-label="Panels" ref={tabsRef}>
           <button className={tab === 'people' ? 'on' : ''} onClick={() => setTab('people')}>
             People <span className="count">{people.length}</span>
           </button>
@@ -265,17 +346,18 @@ export function SessionView({ sessionId, onHome }: Props) {
           <div className={`tab-pane ${tab === 'places' ? 'show' : ''}`}>
             {plan && people.length > 1 ? (
               <PlacesPanel
-                plan={plan}
+                area={searchedArea ?? plan.area}
                 categories={categories}
                 onToggleCategory={toggleCategory}
                 nearbyRadius={nearbyRadius}
                 onNearbyRadius={setNearbyRadius}
                 places={places}
                 loading={placesLoading}
+                slow={placesSlow}
                 error={placesError}
                 onRetry={() => setRetry((r) => r + 1)}
                 selectedPlaceId={selectedPlaceId}
-                onSelectPlace={selectPlace}
+                onSelectPlace={selectPlaceFromList}
               />
             ) : (
               <p className="empty">Add at least two people to find places in the middle.</p>
@@ -284,15 +366,27 @@ export function SessionView({ sessionId, onHome }: Props) {
         </div>
       </aside>
 
-      <main className="map-wrap">
+      <main className={`map-wrap ${mapExpanded ? 'expanded' : ''}`} ref={mapRef}>
         <MeetMap
           people={people}
           plan={plan}
+          area={searchedArea ?? plan?.area}
+          touchScroll={phone}
+          expanded={mapExpanded}
           places={people.length > 1 ? places : []}
           selectedPlaceId={selectedPlaceId}
           onSelectPlace={selectPlace}
         />
-        {people.length < 2 && (
+        {phone && (
+          <button
+            className="map-expand"
+            onClick={() => setMapExpanded((v) => !v)}
+            aria-label={mapExpanded ? 'Close full-screen map' : 'Open full-screen map'}
+          >
+            {mapExpanded ? 'Close ✕' : 'Full map ⤢'}
+          </button>
+        )}
+        {people.length < 2 && !mapExpanded && (
           <div className="map-hint">
             {people.length === 0 ? 'Add the first address to get started' : 'Invite a friend to add their address'}
           </div>

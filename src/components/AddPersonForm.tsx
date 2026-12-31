@@ -75,6 +75,9 @@ export function AddPersonForm({ near, disabled, onAdd, defaultName = '' }: Props
         value={name}
         onChange={(e) => setName(e.target.value)}
         aria-label="Name"
+        autoComplete="given-name"
+        autoCapitalize="words"
+        enterKeyHint="next"
       />
       <AddressInput key={resetKey} value={address} onChange={setAddress} near={near} />
       <div className="add-actions">

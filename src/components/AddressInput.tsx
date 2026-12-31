@@ -102,6 +102,9 @@ export function AddressInput({ value, onChange, near, placeholder }: Props) {
           aria-autocomplete="list"
           aria-activedescendant={showList && active >= 0 ? `${listId}-${active}` : undefined}
           autoComplete="off"
+          autoCorrect="off"
+          spellCheck={false}
+          enterKeyHint="search"
           placeholder={placeholder ?? 'Start typing an address'}
           value={text}
           onChange={(e) => {
@@ -109,7 +112,14 @@ export function AddressInput({ value, onChange, near, placeholder }: Props) {
             setOpen(true)
             if (value) onChange(null)
           }}
-          onFocus={() => setOpen(true)}
+          onFocus={(e) => {
+            setOpen(true)
+            // Phones: once the keyboard is up, lift the box so the suggestions show above it.
+            if (window.matchMedia('(pointer: coarse)').matches) {
+              const el = e.currentTarget
+              window.setTimeout(() => el.scrollIntoView({ block: 'start', behavior: 'smooth' }), 300)
+            }
+          }}
           onKeyDown={onKeyDown}
         />
         {loading && <span className="spinner" aria-label="Searching" />}

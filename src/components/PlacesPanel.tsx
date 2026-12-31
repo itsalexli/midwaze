@@ -1,15 +1,17 @@
 import { CATEGORIES, type CategoryId, type Place } from '../lib/places'
-import { formatDistance, type MeetingPlan } from '../lib/geo'
+import { formatDistance, type SearchArea } from '../lib/geo'
 import { CATEGORY_COLORS } from '../lib/colors'
 
 interface Props {
-  plan: MeetingPlan
+  area: SearchArea
   categories: CategoryId[]
   onToggleCategory: (id: CategoryId) => void
   nearbyRadius: number | null
   onNearbyRadius: (r: number | null) => void
   places: Place[]
   loading: boolean
+  /** The search has been running for a while. */
+  slow?: boolean
   error: string | null
   onRetry: () => void
   selectedPlaceId: string | null
@@ -19,14 +21,15 @@ interface Props {
 const RADII = [500, 1000, 2000, 5000]
 const SHOW = 80
 
-function areaNote(plan: MeetingPlan): string {
-  const a = plan.area
+function areaNote(a: SearchArea): string {
   if (a.kind === 'polygon') return `Inside the shape connecting everyone (${a.areaKm2 < 1 ? a.areaKm2.toFixed(2) : a.areaKm2.toFixed(1)} km²)`
   switch (a.reason) {
     case 'two-people':
       return `Within ${formatDistance(a.radiusM)} of the middle. Two addresses make a line, not a shape, so we search a circle.`
     case 'in-a-line':
       return `Within ${formatDistance(a.radiusM)} of the middle. Everyone is roughly in a line, so we search a circle.`
+    case 'widened':
+      return `Nothing much right at the middle, so we widened the search to ${formatDistance(a.radiusM)} around it.`
     case 'too-large':
       return `Within ${formatDistance(a.radiusM)} of the middle. The full shape is too big to search all at once.`
     default:
@@ -35,7 +38,7 @@ function areaNote(plan: MeetingPlan): string {
 }
 
 export function PlacesPanel(props: Props) {
-  const { plan, categories, places, loading, error } = props
+  const { area, categories, places, loading, error } = props
   const counts = new Map<CategoryId, number>()
   for (const p of places) counts.set(p.category, (counts.get(p.category) ?? 0) + 1)
 
@@ -83,16 +86,23 @@ export function PlacesPanel(props: Props) {
           ))}
         </select>
       </div>
-      <p className="muted small area-note">{areaNote(plan)}</p>
+      <p className="muted small area-note">{areaNote(area)}</p>
 
       {categories.length === 0 ? (
         <p className="empty">Pick a kind of place above.</p>
       ) : loading ? (
+        <>
+        {props.slow && (
+          <p className="slow-note" role="status">
+            Still looking. The free map servers are slow right now, hang tight.
+          </p>
+        )}
         <ul className="place-list" aria-busy="true">
           {Array.from({ length: 5 }, (_, i) => (
             <li key={i} className="place skeleton" />
           ))}
         </ul>
+        </>
       ) : error ? (
         <div className="empty">
           <p>{error}</p>
