@@ -36,14 +36,20 @@ red `#E43424` for tilted "sticker" labels and the meeting point.
 | Part | What | Cost |
 | --- | --- | --- |
 | Frontend | React + TypeScript + Vite | |
+| Backend | Vercel serverless functions in `api/` (Node) | free tier |
 | Map | Leaflet with OpenStreetMap tiles | free, no key |
-| Address autocomplete | [Photon](https://photon.komoot.io) (OpenStreetMap) | free, no key |
-| Places | [Overpass API](https://overpass-api.de) (OpenStreetMap) | free, no key |
+| Address autocomplete | [Photon](https://photon.komoot.io) via `api/geocode.ts` and `api/reverse.ts` | free, no key |
+| Places | [Overpass API](https://overpass-api.de) via `api/places.ts` | free, no key |
 | Database + live sync | Supabase (Postgres + Realtime) | free tier |
 | Hosting | Vercel | free tier |
 
-There's no separate Node server. The browser calls the map services directly, and
-Supabase is the backend.
+The browser can't call Photon or Overpass directly from a real website. Photon only
+allows browser requests from `localhost`, and Overpass wants a proper app
+identifier. So the three small functions in `api/` make those calls server-side.
+`api/places.ts` builds the query from a validated area and categories, asks several
+public Overpass servers at once and uses the first answer, and lets Vercel's CDN
+cache results for an hour. `npm run dev` serves the same functions locally (see
+`vite.config.ts`).
 
 ## Run it locally
 
@@ -99,6 +105,14 @@ npm run build   # type-check and production build
    `VITE_SUPABASE_ANON_KEY`.
 4. Deploy. Your link will look like `https://midway-xxxx.vercel.app`.
 
+Or from this folder with the CLI (already linked to the `midway` project):
+
+```bash
+npx vercel@latest deploy --prod
+```
+
+Live at https://midway-gold.vercel.app.
+
 ## Free-service limits to know about
 
 These are fine for personal use and small groups. If the app takes off:
@@ -106,8 +120,8 @@ These are fine for personal use and small groups. If the app takes off:
 - **Map tiles**: OpenStreetMap's tile servers are for light use. For real traffic,
   switch the `TileLayer` URL in `src/components/MeetMap.tsx` to a provider with a
   free tier (MapTiler, Stadia Maps, Thunderforest).
-- **Photon / Overpass**: shared public servers. If they're slow, you'll see a "Try
-  again" button. You can self-host either, or switch to a paid places API such as
+- **Photon / Overpass**: shared public servers. The app retries places searches
+  automatically. If every server is busy, you'll see a "Try again" button. You can self-host either, or switch to a paid places API such as
   Google Places for ratings and photos.
 - **Place data** comes from OpenStreetMap: it's very good in cities and thinner in
   rural areas, and it has no ratings.
@@ -127,6 +141,9 @@ src/
     AddPersonForm.tsx   name + address + "use my location"
     MeetMap.tsx         the Leaflet map
     PlacesPanel.tsx     category filters and the places list
+api/geocode.ts          address autocomplete (Photon proxy)
+api/reverse.ts          coordinates to address (Photon proxy)
+api/places.ts           places search (Overpass, several servers raced)
 supabase/schema.sql     tables, security and functions
 vercel.json             Vercel build + SPA rewrite
 ```

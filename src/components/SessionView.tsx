@@ -78,8 +78,9 @@ export function SessionView({ sessionId, onHome }: Props) {
       try {
         const found = await findPlaces(plan.area, plan.midpoint, categories, ctrl.signal)
         setPlaces(found)
-      } catch {
-        if (!ctrl.signal.aborted) setPlacesError('The places service is busy right now.')
+      } catch (err) {
+        if (!ctrl.signal.aborted)
+          setPlacesError(err instanceof Error && err.name !== 'TypeError' ? err.message : 'The places service is busy right now.')
       } finally {
         if (!ctrl.signal.aborted) setPlacesLoading(false)
       }

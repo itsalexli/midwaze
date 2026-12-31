@@ -2,9 +2,10 @@ import type { LatLng } from './geo'
 
 /**
  * Address autocomplete through Photon (photon.komoot.io): free, no key,
- * built on OpenStreetMap and meant for search-as-you-type.
+ * built on OpenStreetMap and meant for search-as-you-type. Photon only accepts
+ * browser requests from localhost, so the app asks through its own
+ * /api/geocode and /api/reverse functions (see the api/ folder).
  */
-const PHOTON = 'https://photon.komoot.io'
 
 export interface AddressSuggestion {
   id: string
@@ -67,8 +68,8 @@ export async function searchAddresses(
     params.set('lat', opts.near.lat.toFixed(4))
     params.set('lon', opts.near.lng.toFixed(4))
   }
-  const res = await fetch(`${PHOTON}/api/?${params}`, { signal: opts.signal })
-  if (!res.ok) throw new Error(`Address search failed (${res.status})`)
+  const res = await fetch(`/api/geocode?${params}`, { signal: opts.signal })
+  if (!res.ok) throw new Error('Address search is not working right now. Try again in a moment.')
   const data = (await res.json()) as { features: PhotonFeature[] }
   const seen = new Set<string>()
   return data.features.map(toSuggestion).filter((s) => {
@@ -79,8 +80,8 @@ export async function searchAddresses(
 }
 
 export async function reverseGeocode(at: LatLng): Promise<AddressSuggestion | null> {
-  const params = new URLSearchParams({ lat: String(at.lat), lon: String(at.lng), limit: '1' })
-  const res = await fetch(`${PHOTON}/reverse?${params}`)
+  const params = new URLSearchParams({ lat: String(at.lat), lon: String(at.lng) })
+  const res = await fetch(`/api/reverse?${params}`)
   if (!res.ok) return null
   const data = (await res.json()) as { features: PhotonFeature[] }
   const first = data.features[0]

@@ -1,13 +1,10 @@
 import { distanceMeters, pointInPolygon, type LatLng, type SearchArea } from './geo'
 
 /**
- * Finds places inside the search area through the Overpass API, which queries
- * OpenStreetMap data directly. Free, no key.
+ * Finds places inside the search area. The browser sends the area and the
+ * categories to /api/places, which queries OpenStreetMap through the Overpass
+ * API (see api/places.ts) and returns the raw results to parse here.
  */
-const OVERPASS_ENDPOINTS = [
-  'https://overpass-api.de/api/interpreter',
-  'https://overpass.private.coffee/api/interpreter',
-]
 
 export type CategoryId = 'restaurant' | 'cafe' | 'fun'
 
@@ -16,23 +13,12 @@ export interface Category {
   label: string
   /** Shown under a place's name when it has no cuisine listed. */
   one: string
-  /** Overpass tag filters; a place matching any of them is in the category. */
-  filters: string[]
 }
 
 export const CATEGORIES: Category[] = [
-  { id: 'restaurant', one: 'Restaurant', label: 'Restaurants', filters: ['["amenity"="restaurant"]'] },
-  { id: 'cafe', one: 'Café', label: 'Cafés', filters: ['["amenity"="cafe"]'] },
-  {
-    id: 'fun',
-    one: 'Thing to do',
-    label: 'Things to do',
-    filters: [
-      '["amenity"~"^(cinema|theatre|arts_centre)$"]',
-      '["leisure"~"^(bowling_alley|escape_game|amusement_arcade|miniature_golf)$"]',
-      '["tourism"~"^(museum|gallery)$"]',
-    ],
-  },
+  { id: 'restaurant', one: 'Restaurant', label: 'Restaurants' },
+  { id: 'cafe', one: 'Café', label: 'Cafés' },
+  { id: 'fun', one: 'Thing to do', label: 'Things to do' },
 ]
 
 export interface Place {
@@ -55,21 +41,6 @@ interface OverpassElement {
   lon?: number
   center?: { lat: number; lon: number }
   tags?: Record<string, string>
-}
-
-function areaFilter(area: SearchArea): string {
-  if (area.kind === 'circle') {
-    return `(around:${Math.round(area.radiusM)},${area.center.lat.toFixed(6)},${area.center.lng.toFixed(6)})`
-  }
-  return `(poly:"${area.ring.map((p) => `${p.lat.toFixed(6)} ${p.lng.toFixed(6)}`).join(' ')}")`
-}
-
-export function buildQuery(area: SearchArea, categories: CategoryId[], limit = 400): string {
-  const where = areaFilter(area)
-  const lines = CATEGORIES.filter((c) => categories.includes(c.id)).flatMap((c) =>
-    c.filters.map((f) => `nwr${f}["name"]${where};`),
-  )
-  return `[out:json][timeout:25];(${lines.join('')});out center tags ${limit};`
 }
 
 function categorize(tags: Record<string, string>): CategoryId | null {
@@ -137,18 +108,24 @@ export async function findPlaces(
   signal?: AbortSignal,
 ): Promise<Place[]> {
   if (categories.length === 0) return []
-  const body = new URLSearchParams({ data: buildQuery(area, categories) })
-  let lastError: unknown
-  for (const endpoint of OVERPASS_ENDPOINTS) {
-    try {
-      const res = await fetch(endpoint, { method: 'POST', body, signal })
-      if (!res.ok) throw new Error(`Places search failed (${res.status})`)
-      const data = (await res.json()) as { elements: OverpassElement[] }
-      return parsePlaces(data.elements, midpoint, area)
-    } catch (err) {
-      if (signal?.aborted) throw err
-      lastError = err
-    }
+  // Rounded so friends looking at the same meetup make identical, cacheable requests.
+  const round = (p: LatLng) => ({ lat: +p.lat.toFixed(5), lng: +p.lng.toFixed(5) })
+  const compact =
+    area.kind === 'circle'
+      ? { kind: 'circle', center: round(area.center), radiusM: Math.round(area.radiusM) }
+      : { kind: 'polygon', ring: area.ring.map(round) }
+  const params = new URLSearchParams({ area: JSON.stringify(compact), categories: [...categories].sort().join(',') })
+  // The public OpenStreetMap servers are sometimes briefly overloaded, so try
+  // up to three times before giving up.
+  let lastError = 'The places service is busy right now.'
+  for (let attempt = 0; attempt < 3; attempt++) {
+    if (attempt > 0) await new Promise((r) => setTimeout(r, 1500 * attempt))
+    signal?.throwIfAborted()
+    const res = await fetch(`/api/places?${params}`, { signal })
+    const data = (await res.json().catch(() => ({}))) as { elements?: OverpassElement[]; error?: string }
+    if (res.ok && data.elements) return parsePlaces(data.elements, midpoint, area)
+    lastError = data.error ?? lastError
+    if (res.status === 400) break // a bad request won't get better by retrying
   }
-  throw lastError instanceof Error ? lastError : new Error('Places search failed')
+  throw new Error(lastError)
 }
