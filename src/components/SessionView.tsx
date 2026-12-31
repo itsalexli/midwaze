@@ -18,7 +18,7 @@ export function SessionView({ sessionId, onHome }: Props) {
   const [loadState, setLoadState] = useState<'loading' | 'ready' | 'missing' | 'error'>('loading')
   const [myId, setMyId] = useState(() => me.get(sessionId))
 
-  const [categories, setCategories] = useState<CategoryId[]>(['restaurant', 'cafe'])
+  const [categories, setCategories] = useState<CategoryId[]>(['restaurant', 'cafe', 'fun'])
   const [nearbyRadius, setNearbyRadius] = useState<number | null>(null)
   const [places, setPlaces] = useState<Place[]>([])
   const [placesLoading, setPlacesLoading] = useState(false)
@@ -28,7 +28,11 @@ export function SessionView({ sessionId, onHome }: Props) {
   const [copied, setCopied] = useState(false)
   const [tab, setTab] = useState<'people' | 'places'>('people')
   const scrollRef = useRef<HTMLDivElement>(null)
-  useEffect(() => scrollRef.current?.scrollTo({ top: 0 }), [tab])
+  useEffect(() => {
+    // Braces matter: scrollTo() returns a Promise in newer browsers, and an
+    // effect must not return anything but a cleanup function.
+    scrollRef.current?.scrollTo({ top: 0 })
+  }, [tab])
 
   const refresh = useCallback(async () => {
     try {
@@ -166,12 +170,13 @@ export function SessionView({ sessionId, onHome }: Props) {
       <aside className="sidebar">
         <header className="side-header">
           <button className="brand" onClick={onHome} aria-label="Midway home">
-            <span className="brand-mark">◆</span> Midway
+            Midway.
           </button>
           <button className="btn-share" onClick={share}>
-            {copied ? '✓ Link copied' : '↗ Invite friends'}
+            {copied ? 'Link copied ✓' : 'Invite friends ↗'}
           </button>
         </header>
+        <p className="eyebrow side-eyebrow">Meetup</p>
         <h1 className="session-title">{session?.title || 'Meet in the middle'}</h1>
         {store.mode === 'local' && (
           <p className="demo-note">
@@ -242,7 +247,7 @@ export function SessionView({ sessionId, onHome }: Props) {
             {plan && people.length > 1 && (
               <section className="panel-section middle-card">
                 <div className="section-head">
-                  <h2>★ The middle</h2>
+                  <h2>The middle</h2>
                 </div>
                 <p className="muted small">
                   The point with the least total travel for the group (as the crow flies). The farthest person is{' '}

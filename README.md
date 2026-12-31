@@ -1,8 +1,8 @@
 # Midway
 
 Meet in the middle. Everyone adds their address, Midway connects the dots, finds the
-fairest meeting point and lists the restaurants, cafés, bars and things to do in the
-area between you.
+fairest meeting point and lists the restaurants, cafés and things to do in the area
+between you.
 
 ## How it works
 
@@ -12,7 +12,8 @@ area between you.
 3. The map draws a pin for each person, a line from each person to the middle, and
    the shape that connects everyone.
 4. **The middle** is the *geometric median*: the point with the least total
-   straight-line distance to everyone. Unlike a plain average, one friend who lives far
+   straight-line distance to everyone, worked out on the globe, so it's right even
+   for friends on different continents. Unlike a plain average, one friend who lives far
    away can't drag it away from the rest of the group.
 5. **Places** are searched inside that area:
    - 3+ people: inside the shape (polygon) connecting everyone.
@@ -22,6 +23,13 @@ area between you.
      stays fast.
    - You can also pick "within 500 m / 1 / 2 / 5 km of the middle" yourself.
 6. Changes show up live for everyone in the meetup.
+
+## Design
+
+Styled after the Modernism template: one grotesk typeface (Helvetica / Arial) at
+regular weight, big uppercase headlines with tight tracking, charcoal `#343434` and
+concrete `#E7E7E7` planes, hairline rules, square corners, a greyscale map, and signal
+red `#E43424` for tilted "sticker" labels and the meeting point.
 
 ## Stack
 

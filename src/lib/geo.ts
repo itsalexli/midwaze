@@ -37,36 +37,48 @@ function makeProjection(points: LatLng[]) {
   }
 }
 
+const toVec = (p: LatLng): [number, number, number] => {
+  const la = toRad(p.lat)
+  const lo = toRad(p.lng)
+  return [Math.cos(la) * Math.cos(lo), Math.cos(la) * Math.sin(lo), Math.sin(la)]
+}
+const fromVec = ([x, y, z]: [number, number, number]): LatLng => ({
+  lat: toDeg(Math.atan2(z, Math.hypot(x, y))),
+  lng: toDeg(Math.atan2(y, x)),
+})
+
 /**
  * The geometric median: the point with the smallest total distance to every
- * person, so nobody is pulled far out of their way. Uses Weiszfeld's algorithm.
+ * person, so nobody is pulled far out of their way. Uses Weiszfeld's algorithm
+ * on the globe itself (3D points on a unit sphere), so it stays right even for
+ * friends on different continents.
  */
 export function geometricMedian(points: LatLng[]): LatLng {
   if (points.length === 0) throw new Error('No points')
   if (points.length === 1) return { ...points[0] }
-  const proj = makeProjection(points)
-  const xy = points.map(proj.toXY)
-  let cur: XY = {
-    x: xy.reduce((s, p) => s + p.x, 0) / xy.length,
-    y: xy.reduce((s, p) => s + p.y, 0) / xy.length,
-  }
-  for (let i = 0; i < 200; i++) {
-    let wx = 0
-    let wy = 0
+  const vs = points.map(toVec)
+  const norm = (v: number[]) => Math.hypot(v[0], v[1], v[2])
+  let cur = [0, 0, 0]
+  for (const v of vs) for (let k = 0; k < 3; k++) cur[k] += v[k] / vs.length
+  if (norm(cur) < 1e-9) return { ...points[0] } // perfectly opposite sides of the Earth
+  cur = cur.map((c) => c / norm(cur))
+  for (let i = 0; i < 300; i++) {
+    const next = [0, 0, 0]
     let wsum = 0
-    for (const p of xy) {
-      const d = Math.hypot(p.x - cur.x, p.y - cur.y)
-      if (d < 1e-6) return proj.toLatLng(p) // sitting on a person's location
-      wx += p.x / d
-      wy += p.y / d
+    for (const v of vs) {
+      // Angular (great-circle) distance between the guess and this person.
+      const d = Math.acos(Math.min(1, Math.max(-1, v[0] * cur[0] + v[1] * cur[1] + v[2] * cur[2])))
+      if (d < 1e-10) return fromVec(v as [number, number, number])
+      for (let k = 0; k < 3; k++) next[k] += v[k] / d
       wsum += 1 / d
     }
-    const next = { x: wx / wsum, y: wy / wsum }
-    const moved = Math.hypot(next.x - cur.x, next.y - cur.y)
-    cur = next
-    if (moved < 0.01) break
+    const n = norm(next)
+    if (n < 1e-12 || wsum === 0) break
+    const moved = Math.hypot(next[0] / n - cur[0], next[1] / n - cur[1], next[2] / n - cur[2])
+    cur = next.map((c) => c / n)
+    if (moved * EARTH_RADIUS_M < 0.01) break
   }
-  return proj.toLatLng(cur)
+  return fromVec(cur as [number, number, number])
 }
 
 /** Convex hull (Andrew's monotone chain). Returns the ring counter-clockwise, unclosed. */

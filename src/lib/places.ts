@@ -9,36 +9,24 @@ const OVERPASS_ENDPOINTS = [
   'https://overpass.private.coffee/api/interpreter',
 ]
 
-export type CategoryId = 'restaurant' | 'cafe' | 'fast_food' | 'bar' | 'dessert' | 'park' | 'fun'
+export type CategoryId = 'restaurant' | 'cafe' | 'fun'
 
 export interface Category {
   id: CategoryId
   label: string
   /** Shown under a place's name when it has no cuisine listed. */
   one: string
-  emoji: string
   /** Overpass tag filters; a place matching any of them is in the category. */
   filters: string[]
 }
 
 export const CATEGORIES: Category[] = [
-  { id: 'restaurant', one: 'Restaurant', label: 'Restaurants', emoji: '🍽️', filters: ['["amenity"="restaurant"]'] },
-  { id: 'cafe', one: 'Café', label: 'Cafés', emoji: '☕', filters: ['["amenity"="cafe"]'] },
-  { id: 'fast_food', one: 'Quick bite', label: 'Quick bites', emoji: '🌮', filters: ['["amenity"~"^(fast_food|food_court)$"]'] },
-  { id: 'bar', one: 'Bar', label: 'Bars', emoji: '🍻', filters: ['["amenity"~"^(bar|pub|biergarten)$"]'] },
-  {
-    id: 'dessert',
-    one: 'Dessert',
-    label: 'Dessert',
-    emoji: '🍦',
-    filters: ['["amenity"="ice_cream"]', '["shop"~"^(bakery|pastry|confectionery)$"]'],
-  },
-  { id: 'park', one: 'Park', label: 'Parks', emoji: '🌳', filters: ['["leisure"="park"]'] },
+  { id: 'restaurant', one: 'Restaurant', label: 'Restaurants', filters: ['["amenity"="restaurant"]'] },
+  { id: 'cafe', one: 'Café', label: 'Cafés', filters: ['["amenity"="cafe"]'] },
   {
     id: 'fun',
-    one: 'Activity',
+    one: 'Thing to do',
     label: 'Things to do',
-    emoji: '🎳',
     filters: [
       '["amenity"~"^(cinema|theatre|arts_centre)$"]',
       '["leisure"~"^(bowling_alley|escape_game|amusement_arcade|miniature_golf)$"]',
@@ -85,13 +73,9 @@ export function buildQuery(area: SearchArea, categories: CategoryId[], limit = 4
 }
 
 function categorize(tags: Record<string, string>): CategoryId | null {
-  const { amenity, shop, leisure, tourism } = tags
+  const { amenity, leisure, tourism } = tags
   if (amenity === 'restaurant') return 'restaurant'
   if (amenity === 'cafe') return 'cafe'
-  if (amenity === 'fast_food' || amenity === 'food_court') return 'fast_food'
-  if (amenity === 'bar' || amenity === 'pub' || amenity === 'biergarten') return 'bar'
-  if (amenity === 'ice_cream' || ['bakery', 'pastry', 'confectionery'].includes(shop)) return 'dessert'
-  if (leisure === 'park') return 'park'
   if (
     ['cinema', 'theatre', 'arts_centre'].includes(amenity) ||
     ['bowling_alley', 'escape_game', 'amusement_arcade', 'miniature_golf'].includes(leisure) ||

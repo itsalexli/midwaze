@@ -24,17 +24,18 @@ function personIcon(name: string, color: string) {
   return L.divIcon({
     className: 'pin-wrap',
     html: `<div class="pin" style="--c:${color}"><span>${initial}</span></div>`,
-    iconSize: [34, 42],
-    iconAnchor: [17, 40],
-    popupAnchor: [0, -36],
+    iconSize: [30, 42],
+    iconAnchor: [15, 42],
+    popupAnchor: [0, -40],
   })
 }
 
 const midpointIcon = L.divIcon({
   className: 'pin-wrap',
-  html: '<div class="mid-pin"><div class="mid-pulse"></div><div class="mid-dot">★</div></div>',
+  html: '<div class="mid-pin"><div class="mid-pulse"></div><div class="mid-dot"></div><span class="mid-label">Middle</span></div>',
   iconSize: [44, 44],
   iconAnchor: [22, 22],
+  popupAnchor: [0, -14],
 })
 
 /** Zooms to fit everyone whenever the group changes. */
@@ -85,20 +86,20 @@ export function MeetMap({ people, plan, places, selectedPlaceId, onSelectPlace }
       {plan && plan.area.kind === 'polygon' && (
         <Polygon
           positions={plan.area.ring.map((p) => [p.lat, p.lng])}
-          pathOptions={{ color: '#4f46e5', weight: 2, fillColor: '#6366f1', fillOpacity: 0.1, dashArray: '6 6' }}
+          pathOptions={{ color: '#1F1F1F', weight: 1.5, fillColor: '#1F1F1F', fillOpacity: 0.07, dashArray: '8 6' }}
         />
       )}
       {plan && plan.area.kind === 'circle' && plan.hull.length >= 3 && (
         <Polygon
           positions={plan.hull.map((p) => [p.lat, p.lng])}
-          pathOptions={{ color: '#4f46e5', weight: 1.5, fillOpacity: 0.04, dashArray: '4 8' }}
+          pathOptions={{ color: '#1F1F1F', weight: 1, fillOpacity: 0.03, dashArray: '3 7' }}
         />
       )}
       {plan && plan.area.kind === 'circle' && people.length > 1 && (
         <Circle
           center={[plan.area.center.lat, plan.area.center.lng]}
           radius={plan.area.radiusM}
-          pathOptions={{ color: '#4f46e5', weight: 2, fillColor: '#6366f1', fillOpacity: 0.1, dashArray: '6 6' }}
+          pathOptions={{ color: '#1F1F1F', weight: 1.5, fillColor: '#1F1F1F', fillOpacity: 0.07, dashArray: '8 6' }}
         />
       )}
 
@@ -111,7 +112,7 @@ export function MeetMap({ people, plan, places, selectedPlaceId, onSelectPlace }
               [p.lat, p.lng],
               [plan.midpoint.lat, plan.midpoint.lng],
             ]}
-            pathOptions={{ color: colorFor(i), weight: 3, opacity: 0.85 }}
+            pathOptions={{ color: colorFor(i), weight: 2.5, opacity: 0.95 }}
           >
             <Tooltip sticky>
               {p.name}: {formatDistance(plan.distances[i])} to the middle
@@ -123,10 +124,10 @@ export function MeetMap({ people, plan, places, selectedPlaceId, onSelectPlace }
         <CircleMarker
           key={pl.id}
           center={[pl.location.lat, pl.location.lng]}
-          radius={pl.id === selectedPlaceId ? 9 : 6}
+          radius={pl.id === selectedPlaceId ? 9 : 5.5}
           pathOptions={{
-            color: pl.id === selectedPlaceId ? '#0f172a' : '#fff',
-            weight: pl.id === selectedPlaceId ? 3 : 2,
+            color: pl.id === selectedPlaceId ? '#E43424' : '#fff',
+            weight: pl.id === selectedPlaceId ? 3 : 1.5,
             fillColor: CATEGORY_COLORS[pl.category],
             fillOpacity: 1,
           }}
@@ -189,7 +190,7 @@ function PlacePopup({ place }: { place: Place }) {
     <div className="place-popup">
       <strong>{place.name}</strong>
       <div className="muted">
-        {cat.emoji} {place.cuisine ?? cat.one} · {formatDistance(place.distanceM)} from the middle
+        {place.cuisine ?? cat.one} · {formatDistance(place.distanceM)} from the middle
       </div>
       {place.address && <div>{place.address}</div>}
       {place.openingHours && <div className="muted small">🕒 {place.openingHours}</div>}

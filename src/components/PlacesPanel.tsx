@@ -58,7 +58,8 @@ export function PlacesPanel(props: Props) {
               aria-pressed={on}
               onClick={() => props.onToggleCategory(c.id)}
             >
-              <span aria-hidden="true">{c.emoji}</span> {c.label}
+              <span className="chip-swatch" aria-hidden="true" />
+              {c.label}
               {on && counts.get(c.id) ? <span className="chip-n">{counts.get(c.id)}</span> : null}
             </button>
           )
@@ -112,9 +113,7 @@ export function PlacesPanel(props: Props) {
                   className={`place ${p.id === props.selectedPlaceId ? 'selected' : ''}`}
                   onClick={() => props.onSelectPlace(p.id)}
                 >
-                  <span className="place-dot" style={{ background: `${CATEGORY_COLORS[p.category]}1f` }} aria-hidden="true">
-                    {cat.emoji}
-                  </span>
+                  <span className="place-dot" style={{ background: CATEGORY_COLORS[p.category] }} aria-hidden="true" />
                   <span className="place-body">
                     <span className="place-name">{p.name}</span>
                     <span className="place-meta">

@@ -45,6 +45,15 @@ describe('geometricMedian', () => {
   })
 })
 
+describe('geometricMedian across continents', () => {
+  it('puts the middle of Toronto and Beijing over the Arctic, not the Atlantic', () => {
+    const beijing = { lat: 39.9, lng: 116.4 }
+    const m = geometricMedian([toronto, beijing])
+    expect(m.lat).toBeGreaterThan(70)
+    expect(distanceMeters(m, toronto)).toBeCloseTo(distanceMeters(m, beijing), -3)
+  })
+})
+
 describe('convexHull', () => {
   it('drops points inside the shape', () => {
     const c = { lat: 43.7, lng: -79.4 }
