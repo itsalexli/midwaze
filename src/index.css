@@ -292,7 +292,7 @@ select { padding: 0.55rem 0; cursor: pointer; appearance: none; background: no-r
 /* ---------- address autocomplete */
 .address { position: relative; scroll-margin-top: 130px; }
 .address-field { position: relative; display: flex; align-items: center; }
-.address-field input { padding-left: 1.6rem; padding-right: 1.6rem; }
+.address-field input { padding-left: 1.75rem; padding-right: 1.75rem; }
 .address-icon { position: absolute; left: 0; width: 16px; height: 16px; fill: var(--ink); pointer-events: none; }
 .address-field .spinner { position: absolute; right: 0; }
 .suggestions {
@@ -552,7 +552,7 @@ select { padding: 0.55rem 0; cursor: pointer; appearance: none; background: no-r
   .add-actions .btn-primary { max-width: none; }
   .add-actions .btn-ghost { align-self: center; }
   input[type='text'], select, .area-row select { font-size: 16px; }
-  input[type='text'] { padding: 0.85rem 0; }
+  input[type='text'] { padding-top: 0.85rem; padding-bottom: 0.85rem; }
   .suggestions li[role='option'] { padding: 0.8rem 0.9rem; }
   .area-row { flex-wrap: wrap; }
   .person { padding: 0.65rem 0; }
