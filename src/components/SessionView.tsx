@@ -286,7 +286,7 @@ export function SessionView({ sessionId, onHome }: Props) {
                 <h2>Who's coming</h2>
               </div>
               {people.length === 0 && (
-                <p className="empty">Nobody has added an address yet. Add yours, then invite friends to add theirs. Empty meetups are removed after 5 minutes.</p>
+                <p className="empty">Nobody has added an address yet.</p>
               )}
               <ul className="people">
                 {people.map((p, i) => (
