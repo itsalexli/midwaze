@@ -258,7 +258,9 @@ select { padding: 0.55rem 0; cursor: pointer; appearance: none; background: no-r
 }
 .btn-start:hover:not(:disabled), .btn-start:focus-visible { background: var(--red); color: #fff; }
 .btn-start:disabled { opacity: 0.75; cursor: progress; }
-.start-error { margin: 0; min-height: 1.45em; color: var(--red-dark); font-size: 0.95rem; }
+.start-error { margin: 0; color: var(--red-dark); font-size: 0.95rem; }
+/* Takes no room until there's something to say, so the room-code link sits right under the button. */
+.start-error:empty { display: none; }
 .link-subtle {
   background: none;
   border: 0;
@@ -284,7 +286,6 @@ select { padding: 0.55rem 0; cursor: pointer; appearance: none; background: no-r
 @media (max-width: 640px) {
   .start-form.open { gap: 0.7rem; }
   .headline { font-size: 11.5vw; }
-  .start-error { min-height: 2.9em; }
   .link-subtle { min-height: 44px; }
   .btn-start { padding: 0 1rem; width: calc(var(--label-w) + 2rem); }
   /* Each step on one line: sized so the longest (about 25.6em) fits the row. */
