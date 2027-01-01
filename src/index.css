@@ -1,7 +1,6 @@
 /*
  * Midwaze. One grotesque (Geist) at regular and medium weights with tight
- * tracking on big type, Fraunces italic as the single expressive accent, and
- * Geist Mono for room codes. Charcoal and concrete planes, hairline rules,
+ * tracking on big type, and Geist Mono for room codes. Charcoal and concrete planes, hairline rules,
  * square corners, one signal red.
  */
 :root {
@@ -16,7 +15,6 @@
   --red-dark: #c42a1c;
   --font: 'Geist Variable', 'Helvetica Neue', Helvetica, Arial, sans-serif;
   --mono: 'Geist Mono Variable', ui-monospace, Menlo, monospace;
-  --serif: 'Fraunces Variable', Georgia, serif;
   --ember: #ff8f78;
   --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
   /* A faint film grain over white: SVG noise, tiled. */
@@ -161,15 +159,7 @@ select { padding: 0.55rem 0; cursor: pointer; appearance: none; background: no-r
   line-height: 0.95;
 }
 .headline-line { display: block; white-space: nowrap; }
-.headline em {
-  font-family: var(--serif);
-  font-style: italic;
-  font-weight: 380;
-  font-variation-settings: 'SOFT' 100, 'WONK' 1, 'opsz' 144;
-  letter-spacing: -0.035em;
-  color: var(--red);
-  padding-right: 0.04em;
-}
+.headline em { font-style: normal; color: var(--red); }
 .lede {
   margin: 0;
   max-width: 38rem;
