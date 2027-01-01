@@ -21,7 +21,8 @@ interface Props {
 const RADII = [500, 1000, 2000, 5000]
 const SHOW = 80
 
-function areaNote(a: SearchArea): string {
+/** Extra context under the search picker, or null when the picker already says it all. */
+function areaNote(a: SearchArea): string | null {
   if (a.kind === 'polygon') return `Inside the shape connecting everyone (${a.areaKm2 < 1 ? a.areaKm2.toFixed(2) : a.areaKm2.toFixed(1)} km²)`
   switch (a.reason) {
     case 'two-people':
@@ -33,7 +34,7 @@ function areaNote(a: SearchArea): string {
     case 'too-large':
       return `Within ${formatDistance(a.radiusM)} of the middle. The full shape is too big to search all at once.`
     default:
-      return `Within ${formatDistance(a.radiusM)} of the middle`
+      return null
   }
 }
 
@@ -86,7 +87,7 @@ export function PlacesPanel(props: Props) {
           ))}
         </select>
       </div>
-      <p className="muted small area-note">{areaNote(area)}</p>
+      {areaNote(area) && <p className="muted small area-note">{areaNote(area)}</p>}
 
       {categories.length === 0 ? (
         <p className="empty">Pick a kind of place above.</p>
