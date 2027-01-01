@@ -37,19 +37,6 @@ export function Landing({ onCreated }: { onCreated: (id: string) => void }) {
       <section className="hero dark">
         <header className="topbar">
           <span className="logo">Midway.</span>
-          <a href="#how" className="topbar-link">
-            How it works ▾
-          </a>
-          <a
-            href="#start"
-            className="topbar-link"
-            onClick={(e) => {
-              e.preventDefault()
-              openField()
-            }}
-          >
-            Let’s go
-          </a>
         </header>
 
         <div className="hero-main">
