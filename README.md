@@ -168,6 +168,7 @@ After `supabase/schema.sql`, run `supabase/migrations/002_codes_and_limits.sql` 
 
 - a 4-digit room code per meetup, so meetups live at `/1234`. Meetups with a code expire after 30 days, before their code can be reused;
 - required meetup names;
+- removal of empty meetups (nobody has added an address) 5 minutes after they're created, checked every minute with pg_cron, and also whenever a meetup is created;
 - rate limits, counted inside the database: 10 new meetups per person per hour (300 site-wide), 20 code lookups per person per 10 minutes (1,000 site-wide), 60 people added or removed per person per hour.
 
 Until it runs, the app falls back to creating meetups without codes.

@@ -232,7 +232,7 @@ export function SessionView({ sessionId, onHome }: Props) {
             {loadState === 'missing'
               ? store.mode === 'local'
                 ? 'This app is running without Supabase, so meetups are only saved in the browser that made them.'
-                : 'The link may be wrong, or the meetup was deleted.'
+                : 'The link may be wrong, or nobody joined within 5 minutes and the empty meetup was removed.'
               : 'Check your connection and try again.'}
           </p>
           <button className="btn-primary" onClick={onHome}>
@@ -282,7 +282,7 @@ export function SessionView({ sessionId, onHome }: Props) {
                 <h2>Who's coming</h2>
               </div>
               {people.length === 0 && (
-                <p className="empty">Nobody has added an address yet. Add yours, then invite friends to add theirs.</p>
+                <p className="empty">Nobody has added an address yet. Add yours, then invite friends to add theirs. Empty meetups are removed after 5 minutes.</p>
               )}
               <ul className="people">
                 {people.map((p, i) => (

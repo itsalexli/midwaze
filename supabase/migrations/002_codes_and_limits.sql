@@ -1,4 +1,5 @@
--- Midwaze: 4-digit room codes, required meetup names and rate limits.
+-- Midwaze: 4-digit room codes, required meetup names, rate limits, and
+-- removal of empty meetups after 5 minutes.
 -- Paste this whole file into Supabase > SQL Editor > New query, and click Run.
 -- It is safe to run again. Run it after supabase/schema.sql.
 
@@ -59,6 +60,20 @@ begin
 end;
 $$;
 
+-- ---------------------------------------------------------------- empty rooms
+-- A meetup nobody has added an address to is deleted 5 minutes after it was
+-- created. Meetups with at least one person are never touched by this.
+create or replace function public._delete_empty_rooms()
+returns void
+language sql
+security definer
+set search_path = public
+as $$
+  delete from sessions s
+  where s.created_at < now() - interval '5 minutes'
+    and not exists (select 1 from participants p where p.session_id = s.id);
+$$;
+
 -- ---------------------------------------------------------------- functions
 -- Creates a meetup with a free 4-digit code. Needs a name.
 -- Limits: 10 per person per hour, 300 for the whole site per hour.
@@ -82,6 +97,7 @@ begin
   end if;
   perform _hit('create:' || v_ip, 10, 3600);
   perform _hit('create:all', 300, 3600);
+  perform _delete_empty_rooms();
 
   -- Meetups with a code expire after 30 days. They are deleted (with their
   -- people) before their code goes back into the pool, so an old code can
@@ -157,7 +173,7 @@ declare
 begin
   perform _hit('add:' || _client_ip(), 60, 3600);
   if not exists (select 1 from sessions where id = p_session) then
-    raise exception 'This meetup no longer exists.';
+    raise exception 'This meetup no longer exists. Empty meetups are removed after 5 minutes, so start a new one.';
   end if;
   if (select count(*) from participants where session_id = p_session) >= 20 then
     raise exception 'A meetup can have up to 20 people.';
@@ -188,6 +204,7 @@ $$;
 -- ---------------------------------------------------------------- access
 revoke all on function public._client_ip() from public, anon, authenticated;
 revoke all on function public._hit(text, integer, integer) from public, anon, authenticated;
+revoke all on function public._delete_empty_rooms() from public, anon, authenticated;
 revoke all on function public.create_meetup(text) from public;
 revoke all on function public.resolve_code(text) from public;
 grant execute on function public.create_meetup(text) to anon, authenticated;
@@ -197,3 +214,14 @@ grant execute on function public.add_participant(uuid, text, text, double precis
 
 -- The old unlimited, unnamed create function is retired.
 revoke execute on function public.create_session(text) from anon, authenticated;
+
+-- ---------------------------------------------------------------- schedule
+-- Check for empty meetups every minute with pg_cron. If pg_cron isn't
+-- available, they're still cleared whenever someone creates a meetup.
+do $$
+begin
+  create extension if not exists pg_cron;
+  perform cron.schedule('midwaze-empty-rooms', '* * * * *', 'select public._delete_empty_rooms()');
+exception when others then
+  raise notice 'pg_cron is not available (%), so empty meetups are cleared when a new one is created.', sqlerrm;
+end $$;
