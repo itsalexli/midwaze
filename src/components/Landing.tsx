@@ -42,9 +42,6 @@ export function Landing({ onCreated }: { onCreated: (id: string) => void }) {
         <div className="hero-main">
           <h1 className="headline">
             Closer to everyone at once.
-            <span className="sticker" aria-hidden="true">
-              Fair spot
-            </span>
           </h1>
 
           <form onSubmit={start} className={`start-form ${open ? 'open' : ''}`} id="start">
