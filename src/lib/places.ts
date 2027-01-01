@@ -35,6 +35,8 @@ export interface Place {
   openingHours?: string
   website?: string
   osmUrl: string
+  /** 0–1: how well the place is documented in OpenStreetMap (see qualityOf). */
+  quality: number
 }
 
 interface OverpassElement {
@@ -59,6 +61,22 @@ function categorize(tags: Record<string, string>): CategoryId | null {
   return null
 }
 
+/**
+ * A rough, free stand-in for popularity: places that people bother to document
+ * well (hours, website, cuisine, an encyclopedia entry) tend to be the real,
+ * open, worthwhile ones.
+ */
+export function qualityOf(tags: Record<string, string>): number {
+  let q = 0
+  if (tags.wikidata || tags.wikipedia) q += 0.35
+  if (tags.website || tags['contact:website']) q += 0.2
+  if (tags.opening_hours) q += 0.2
+  if (tags.cuisine) q += 0.1
+  if (tags.phone || tags['contact:phone']) q += 0.1
+  if (tags['addr:street']) q += 0.05
+  return Math.min(1, q)
+}
+
 function prettify(value?: string): string | undefined {
   if (!value) return undefined
   return value
@@ -71,7 +89,7 @@ function prettify(value?: string): string | undefined {
 
 export function parsePlaces(elements: OverpassElement[], midpoint: LatLng, area: SearchArea): Place[] {
   const places: Place[] = []
-  const seen = new Set<string>()
+  const seen = new Map<string, LatLng[]>()
   for (const el of elements) {
     const tags = el.tags ?? {}
     const lat = el.lat ?? el.center?.lat
@@ -84,10 +102,12 @@ export function parsePlaces(elements: OverpassElement[], midpoint: LatLng, area:
     // those whose centre is actually inside the shape.
     if (area.kind === 'polygon' && !pointInPolygon(location, area.ring)) continue
     if (area.kind === 'circle' && distanceMeters(location, area.center) > area.radiusM * 1.02) continue
-    // The same business is sometimes mapped twice (a node and a building).
-    const dedupeKey = `${tags.name.toLowerCase()}|${lat.toFixed(3)}|${lng.toFixed(3)}`
-    if (seen.has(dedupeKey)) continue
-    seen.add(dedupeKey)
+    // The same business is sometimes mapped twice (a point and a building):
+    // same name within 60 m counts as one place.
+    const key = tags.name.trim().toLowerCase()
+    const spots = seen.get(key) ?? []
+    if (spots.some((q) => distanceMeters(q, location) < 60)) continue
+    seen.set(key, [...spots, location])
     const street = [tags['addr:housenumber'], tags['addr:street']].filter(Boolean).join(' ')
     places.push({
       id: `${el.type}/${el.id}`,
@@ -100,6 +120,7 @@ export function parsePlaces(elements: OverpassElement[], midpoint: LatLng, area:
       openingHours: tags.opening_hours,
       website: tags.website ?? tags['contact:website'],
       osmUrl: `https://www.openstreetmap.org/${el.type}/${el.id}`,
+      quality: qualityOf(tags),
     })
   }
   return places.sort((a, b) => a.distanceM - b.distanceM)
@@ -135,8 +156,8 @@ const areaFilter = (area: SearchArea) =>
 export function buildQuery(area: SearchArea, categories: CategoryId[], wide?: SearchArea): string {
   const set = (a: SearchArea) =>
     [...categories].sort().flatMap((c) => FILTERS[c].map((f) => `nwr${f}["name"]${areaFilter(a)};`)).join('')
-  if (!wide) return `[out:json][timeout:25];(${set(area)});out center tags 400;`
-  return `[out:json][timeout:25];(${set(area)})->.a;.a out center tags 400;(${set(wide)})->.b;(.b; - .a;);out center tags 300;`
+  if (!wide) return `[out:json][timeout:25];(${set(area)});out center tags 2000;`
+  return `[out:json][timeout:25];(${set(area)})->.a;.a out center tags 2000;(${set(wide)})->.b;(.b; - .a;);out center tags 1000;`
 }
 
 /** Asks every public server at once and returns the first proper answer. */

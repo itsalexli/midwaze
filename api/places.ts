@@ -60,8 +60,8 @@ const where = (area: Area) =>
 /** Same query as buildQuery in src/lib/places.ts. */
 function buildQuery(area: Area, categories: string[], wide?: Area): string {
   const set = (a: Area) => [...categories].sort().flatMap((c) => FILTERS[c].map((f) => `nwr${f}["name"]${where(a)};`)).join('')
-  if (!wide) return `[out:json][timeout:25];(${set(area)});out center tags 400;`
-  return `[out:json][timeout:25];(${set(area)})->.a;.a out center tags 400;(${set(wide)})->.b;(.b; - .a;);out center tags 300;`
+  if (!wide) return `[out:json][timeout:25];(${set(area)});out center tags 2000;`
+  return `[out:json][timeout:25];(${set(area)})->.a;.a out center tags 2000;(${set(wide)})->.b;(.b; - .a;);out center tags 1000;`
 }
 
 /**

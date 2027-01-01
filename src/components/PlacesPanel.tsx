@@ -1,6 +1,9 @@
+import { useEffect, useMemo, useState } from 'react'
 import { CATEGORIES, type CategoryId, type Place } from '../lib/places'
-import { formatDistance, type SearchArea } from '../lib/geo'
+import { formatDistance, type LatLng, type SearchArea } from '../lib/geo'
 import { CATEGORY_COLORS } from '../lib/colors'
+import { isOpenAt } from '../lib/hours'
+import { rankPlaces, type SortMode } from '../lib/rank'
 
 interface Props {
   area: SearchArea
@@ -9,6 +12,8 @@ interface Props {
   nearbyRadius: number | null
   onNearbyRadius: (r: number | null) => void
   places: Place[]
+  /** Everyone's address, to rank places by the longest trip anyone makes. */
+  people: LatLng[]
   loading: boolean
   /** The search has been running for a while. */
   slow?: boolean
@@ -40,6 +45,14 @@ function areaNote(a: SearchArea): string | null {
 
 export function PlacesPanel(props: Props) {
   const { area, categories, places, loading, error } = props
+  const [sort, setSort] = useState<SortMode>('best')
+  const ranked = useMemo(() => rankPlaces(places, props.people, sort), [places, props.people, sort])
+  // "Open now" labels refresh every minute.
+  const [now, setNow] = useState(() => new Date())
+  useEffect(() => {
+    const t = window.setInterval(() => setNow(new Date()), 60_000)
+    return () => window.clearInterval(t)
+  }, [])
   const counts = new Map<CategoryId, number>()
   for (const p of places) counts.set(p.category, (counts.get(p.category) ?? 0) + 1)
 
@@ -88,6 +101,20 @@ export function PlacesPanel(props: Props) {
         </select>
       </div>
       {areaNote(area) && <p className="muted small area-note">{areaNote(area)}</p>}
+      <div className="area-row sort-row">
+        <label className="muted small" htmlFor="sort-select">
+          Sort
+        </label>
+        <select id="sort-select" value={sort} onChange={(e) => setSort(e.target.value as SortMode)}>
+          <option value="best">Fairest for everyone</option>
+          <option value="closest">Closest to the midway</option>
+        </select>
+      </div>
+      <p className="muted small area-note">
+        {sort === 'best'
+          ? 'Distances show the longest trip anyone in the group would make.'
+          : 'Distances are from the midway.'}
+      </p>
 
       {categories.length === 0 ? (
         <p className="empty">Pick a kind of place above.</p>
@@ -115,8 +142,9 @@ export function PlacesPanel(props: Props) {
         <p className="empty">Nothing found here. Try more kinds of places, or search a wider circle.</p>
       ) : (
         <ul className="place-list reveal">
-          {places.slice(0, SHOW).map((p) => {
+          {ranked.slice(0, SHOW).map((p) => {
             const cat = CATEGORIES.find((c) => c.id === p.category)!
+            const open = isOpenAt(p.openingHours, now)
             return (
               <li key={p.id}>
                 <button
@@ -128,17 +156,20 @@ export function PlacesPanel(props: Props) {
                   <span className="place-body">
                     <span className="place-name">{p.name}</span>
                     <span className="place-meta">
+                      {open && <span className="open-now">Open now</span>}
                       {p.cuisine ?? cat.one}
                       {p.address ? `, ${p.address}` : ''}
                     </span>
                   </span>
-                  <span className="place-dist">{formatDistance(p.distanceM)}</span>
+                  <span className="place-dist">{formatDistance(sort === 'best' ? p.worstTripM : p.distanceM)}</span>
                 </button>
               </li>
             )
           })}
           {places.length > SHOW && (
-            <li className="muted small more">Showing the {SHOW} closest to the middle of {places.length}.</li>
+            <li className="muted small more">
+              Showing the top {SHOW} of {places.length}.
+            </li>
           )}
         </ul>
       )}

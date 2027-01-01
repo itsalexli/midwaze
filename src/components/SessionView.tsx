@@ -103,6 +103,7 @@ export function SessionView({ sessionId, onHome }: Props) {
   }, [sessionId, refresh])
 
   const people = useMemo(() => session?.participants ?? [], [session])
+  const peopleSpots = useMemo(() => people.map((p) => ({ lat: p.lat, lng: p.lng })), [people])
   const plan = useMemo(
     () => (people.length ? planMeeting(people.map((p) => ({ lat: p.lat, lng: p.lng })), nearbyRadius ?? undefined) : null),
     [people, nearbyRadius],
@@ -346,6 +347,7 @@ export function SessionView({ sessionId, onHome }: Props) {
                 nearbyRadius={nearbyRadius}
                 onNearbyRadius={setNearbyRadius}
                 places={places}
+                people={peopleSpots}
                 loading={placesLoading}
                 slow={placesSlow}
                 error={placesError}
