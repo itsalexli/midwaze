@@ -310,7 +310,9 @@ select { padding: 0.55rem 0; cursor: pointer; appearance: none; background: no-r
 .title-row .session-title {
   padding: 0;
   min-width: 0;
-  /* Long names stop at two lines. */
+  /* Long names stop at two lines. The clamp hides overflow, so the line
+     height has to leave room for descenders (g, j, p, y). */
+  line-height: 1.12;
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
@@ -318,7 +320,7 @@ select { padding: 0.55rem 0; cursor: pointer; appearance: none; background: no-r
   overflow: hidden;
   overflow-wrap: anywhere;
 }
-.title-row .session-title.long { font-size: clamp(1.5rem, 2.6vw, 1.9rem); line-height: 1.05; }
+.title-row .session-title.long { font-size: clamp(1.5rem, 2.6vw, 1.9rem); line-height: 1.15; }
 
 /* ---------- invite panel */
 .invite { position: relative; }
