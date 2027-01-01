@@ -124,7 +124,7 @@ export function Landing({ onCreated, onJoined, notice }: Props) {
             <span className="headline-line">at once.</span>
           </h1>
           <p className="lede">
-            Midwaze finds the fairest spot between everyone’s addresses and shows the restaurants, cafés and things to do
+            Midwaze finds the midway between everyone’s addresses and shows the restaurants, cafés and things to do
             around it.
           </p>
 

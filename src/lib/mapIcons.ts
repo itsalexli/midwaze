@@ -17,7 +17,7 @@ export function personIcon(name: string, color: string) {
 
 export const midpointIcon = L.divIcon({
   className: 'pin-wrap',
-  html: '<div class="mid-pin"><div class="mid-dot"></div><span class="mid-label">Middle</span></div>',
+  html: '<div class="mid-pin"><div class="mid-dot"></div><span class="mid-label">Midway</span></div>',
   iconSize: [44, 44],
   iconAnchor: [22, 22],
   popupAnchor: [0, -14],

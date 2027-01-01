@@ -164,7 +164,7 @@ export function MeetMap({ people, plan, area: areaProp, touchScroll = false, exp
             pathOptions={{ color: colorFor(i), weight: 2.5, opacity: 0.95 }}
           >
             <Tooltip sticky>
-              {p.name}: {formatDistance(plan.distances[i])} to the middle
+              {p.name}: {formatDistance(plan.distances[i])} to Midway
             </Tooltip>
           </Polyline>
         ))}
@@ -201,7 +201,7 @@ export function MeetMap({ people, plan, area: areaProp, touchScroll = false, exp
             {plan && people.length > 1 && (
               <>
                 <br />
-                <span className="muted">{formatDistance(plan.distances[i])} from the middle</span>
+                <span className="muted">{formatDistance(plan.distances[i])} from Midway</span>
               </>
             )}
           </Popup>
@@ -211,7 +211,7 @@ export function MeetMap({ people, plan, area: areaProp, touchScroll = false, exp
       {plan && people.length > 1 && (
         <Marker position={[plan.midpoint.lat, plan.midpoint.lng]} icon={midpointIcon} zIndexOffset={1000}>
           <Popup>
-            <strong>The middle</strong>
+            <strong>Midway</strong>
             <br />
             <a
               href={`https://www.google.com/maps/search/?api=1&query=${plan.midpoint.lat},${plan.midpoint.lng}`}
@@ -239,7 +239,7 @@ function PlacePopup({ place }: { place: Place }) {
     <div className="place-popup">
       <strong>{place.name}</strong>
       <div className="muted">
-        {place.cuisine ?? cat.one}, {formatDistance(place.distanceM)} from the middle
+        {place.cuisine ?? cat.one}, {formatDistance(place.distanceM)} from Midway
       </div>
       {place.address && <div>{place.address}</div>}
       {place.openingHours && <div className="muted small">Hours: {place.openingHours}</div>}
