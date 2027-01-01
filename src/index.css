@@ -398,7 +398,9 @@ select { padding: 0.55rem 0; cursor: pointer; appearance: none; background: no-r
 .add-actions { display: flex; justify-content: space-between; align-items: center; gap: 1rem; margin-top: 1rem; }
 .add-actions .btn-primary { flex: 1; max-width: 220px; }
 
-.middle-card p { margin: 0; }
+.panel-section.middle-card { border-top: 0; margin-top: 0; padding-top: 0.6rem; }
+.middle-card .btn-primary { background: var(--red-dark); border-color: var(--red-dark); }
+.middle-card .btn-primary:hover:not(:disabled) { background: var(--ink); border-color: var(--ink); }
 
 /* ---------- address autocomplete */
 .address { position: relative; scroll-margin-top: 130px; }
