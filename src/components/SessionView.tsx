@@ -3,7 +3,6 @@ import { AddPersonForm } from './AddPersonForm'
 import { InviteButton } from './InviteButton'
 import { MeetMap } from './MeetMap'
 import { PlacesPanel } from './PlacesPanel'
-import { RoomCode } from './RoomCode'
 import { distanceMeters, formatDistance, planMeeting, type SearchArea } from '../lib/geo'
 import { findPlaces, findPlacesOrWiden, type CategoryId, type Place } from '../lib/places'
 import { me, store, MAX_PARTICIPANTS, type Session } from '../lib/store'
@@ -262,7 +261,6 @@ export function SessionView({ sessionId, onHome }: Props) {
           >
             {session?.title || 'Meet in the middle'}
           </h1>
-          {session?.code && <RoomCode code={session.code} />}
         </div>
         {store.mode === 'local' && (
           <p className="demo-note">
