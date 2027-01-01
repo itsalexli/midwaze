@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import L from 'leaflet'
 import { Circle, CircleMarker, MapContainer, Marker, Polygon, Polyline, Popup, TileLayer, Tooltip, useMap } from 'react-leaflet'
+import { MapCredit } from './MapCredit'
 import 'leaflet/dist/leaflet.css'
 import type { MeetingPlan, SearchArea } from '../lib/geo'
 import { formatDistance } from '../lib/geo'
@@ -123,8 +124,9 @@ export function MeetMap({ people, plan, area: areaProp, touchScroll = false, exp
   return (
     <>
     <MapContainer className="map" center={[43.6532, -79.3832]} zoom={11} zoomControl={false} worldCopyJump>
+      <MapCredit />
       <TileLayer
-        attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+        attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
         url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
         maxZoom={19}
       />
