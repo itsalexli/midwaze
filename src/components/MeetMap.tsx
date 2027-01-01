@@ -234,8 +234,6 @@ export function MeetMap({ people, plan, area: areaProp, touchScroll = false, exp
           <Popup>
             <strong>The middle</strong>
             <br />
-            <span className="muted">The spot with the least total distance for everyone</span>
-            <br />
             <a
               href={`https://www.google.com/maps/search/?api=1&query=${plan.midpoint.lat},${plan.midpoint.lng}`}
               target="_blank"

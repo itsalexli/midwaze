@@ -243,7 +243,6 @@ export function SessionView({ sessionId, onHome }: Props) {
     )
   }
 
-  const spread = plan && people.length > 1 ? Math.max(...plan.distances) - Math.min(...plan.distances) : 0
   const iAmIn = !!myId && people.some((p) => p.id === myId)
 
   return (
@@ -329,14 +328,6 @@ export function SessionView({ sessionId, onHome }: Props) {
 
             {plan && people.length > 1 && (
               <section className="panel-section middle-card">
-                <div className="section-head">
-                  <h2>The middle</h2>
-                </div>
-                <p className="muted small">
-                  The point with the least total travel for the group (as the crow flies). The farthest person is{' '}
-                  {formatDistance(Math.max(...plan.distances))} away
-                  {spread > 200 ? `, and the closest ${formatDistance(Math.min(...plan.distances))}` : ''}.
-                </p>
                 <button className="btn-primary wide" onClick={() => setTab('places')}>
                   See places in the middle
                 </button>
