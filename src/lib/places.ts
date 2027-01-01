@@ -82,6 +82,8 @@ function skip(tags: Record<string, string>, el: OverpassElement): boolean {
   if (tags.access === 'private' || tags.access === 'no' || tags.access === 'employees') return true
   if (/\b(seating|cafeteria|canteen|staff|employees?)\b/i.test(tags.name ?? '')) return true
   if ((tags.leisure === 'park' || tags.leisure === 'garden') && /school|parkette|playground/i.test(tags.name ?? '')) return true
+  // Pet hotels and kennels are sometimes tagged as zoos.
+  if (tags.tourism === 'zoo' && /\b(dog|doggie|pet|kennel|cat)s?\b/i.test(tags.name ?? '')) return true
   if (tags.leisure === 'park' || tags.leisure === 'garden') {
     const b = el.bounds
     if (!b) return true
