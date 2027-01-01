@@ -3,6 +3,7 @@ import { AddPersonForm } from './AddPersonForm'
 import { InviteButton } from './InviteButton'
 import { MeetMap } from './MeetMap'
 import { PlacesPanel } from './PlacesPanel'
+import { RoomCode } from './RoomCode'
 import { distanceMeters, formatDistance, planMeeting, type SearchArea } from '../lib/geo'
 import { findPlaces, findPlacesOrWiden, type CategoryId, type Place } from '../lib/places'
 import { me, store, MAX_PARTICIPANTS, type Session } from '../lib/store'
@@ -255,11 +256,7 @@ export function SessionView({ sessionId, onHome }: Props) {
           <InviteButton code={session?.code} title={session?.title || 'Meet in the middle'} />
         </header>
         <h1 className="session-title">{session?.title || 'Meet in the middle'}</h1>
-        {session?.code && (
-          <p className="session-code">
-            Room <span>{session.code}</span>
-          </p>
-        )}
+        {session?.code && <RoomCode code={session.code} />}
         {store.mode === 'local' && (
           <p className="demo-note">
             Demo mode: no Supabase keys are set, so this meetup lives in this browser only. See the README to turn on shared links.

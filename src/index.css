@@ -303,8 +303,44 @@ select { padding: 0.55rem 0; cursor: pointer; appearance: none; background: no-r
   font-size: 0.82rem;
 }
 
-.session-code { margin: 0.5rem 1.5rem 0; font-size: 0.88rem; color: var(--mid); }
-.session-code span { font-family: var(--mono); letter-spacing: 0.12em; color: var(--ink); }
+/* Room code block: readable across a table, copies on tap. */
+.room { margin: 1.2rem 1.5rem 0; padding: 0.9rem 0 1rem; border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule); }
+.room-label { display: flex; align-items: center; gap: 0.75rem; margin: 0 0 0.35rem; font-size: 0.85rem; color: var(--mid); }
+.room-label::after { content: ''; flex: 1; border-top: 1px dashed var(--rule-soft); }
+.room-code {
+  display: flex;
+  align-items: baseline;
+  gap: 0.9rem;
+  width: 100%;
+  padding: 0;
+  background: none;
+  border: 0;
+  color: var(--ink);
+  font-family: var(--mono);
+  font-size: clamp(2.8rem, 6vw, 3.6rem);
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  line-height: 1.05;
+  text-align: left;
+}
+.room-code-hint { font-family: var(--font); font-size: 0.85rem; font-weight: 400; letter-spacing: 0; color: var(--mid); }
+.room-code:hover { color: var(--red-dark); }
+.room-code:hover .room-code-hint { color: var(--red-dark); }
+.room-link {
+  margin-top: 0.3rem;
+  padding: 0.2rem 0;
+  background: none;
+  border: 0;
+  color: var(--mid);
+  font-family: var(--mono);
+  font-size: 0.88rem;
+  text-align: left;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.room-link:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
 
 /* ---------- invite panel */
 .invite { position: relative; }
@@ -602,7 +638,8 @@ select { padding: 0.55rem 0; cursor: pointer; appearance: none; background: no-r
     padding: env(safe-area-inset-top) calc(1.25rem + env(safe-area-inset-right)) 0 calc(1.25rem + env(safe-area-inset-left));
   }
   .brand, .btn-share { min-height: 44px; display: inline-flex; align-items: center; }
-  .session-code { order: 1; margin: 0.4rem 1.25rem 0; }
+  .room { order: 1; margin: 1rem 1.25rem 0; }
+  .room-link { min-height: 44px; }
   .session-title { order: 1; padding: 1.2rem 1.25rem 0; font-size: clamp(1.9rem, 9vw, 2.6rem); }
   .demo-note { order: 2; margin: 0.8rem 1.25rem 0; }
 
