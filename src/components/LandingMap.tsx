@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
 import L from 'leaflet'
+import { MapCredit } from './MapCredit'
 import { MapContainer, Marker, Polyline, TileLayer, useMap } from 'react-leaflet'
 import 'leaflet/dist/leaflet.css'
 import { geometricMedian } from '../lib/geo'
@@ -49,6 +50,7 @@ export function LandingMap() {
         boxZoom={false}
         keyboard={false}
       >
+        <MapCredit />
         <TileLayer
           attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
           url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
