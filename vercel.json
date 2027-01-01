@@ -25,6 +25,17 @@
       ],
       "destination": "https://midwaze.com/:path*",
       "permanent": true
+    },
+    {
+      "source": "/:path*",
+      "has": [
+        {
+          "type": "host",
+          "value": "midway-gold.vercel.app"
+        }
+      ],
+      "destination": "https://midwaze.com/:path*",
+      "permanent": true
     }
   ]
 }
