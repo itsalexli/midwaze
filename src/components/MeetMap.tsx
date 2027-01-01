@@ -7,6 +7,7 @@ import { formatDistance } from '../lib/geo'
 import type { Participant } from '../lib/store'
 import { CATEGORIES, type Place } from '../lib/places'
 import { CATEGORY_COLORS, colorFor } from '../lib/colors'
+import { midpointIcon, personIcon } from '../lib/mapIcons'
 
 interface Props {
   people: Participant[]
@@ -21,28 +22,6 @@ interface Props {
   selectedPlaceId: string | null
   onSelectPlace: (id: string | null) => void
 }
-
-const escapeHtml = (s: string) =>
-  s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!)
-
-function personIcon(name: string, color: string) {
-  const initial = escapeHtml((name.trim()[0] ?? '?').toUpperCase())
-  return L.divIcon({
-    className: 'pin-wrap',
-    html: `<div class="pin" style="--c:${color}"><span>${initial}</span></div>`,
-    iconSize: [30, 42],
-    iconAnchor: [15, 42],
-    popupAnchor: [0, -40],
-  })
-}
-
-const midpointIcon = L.divIcon({
-  className: 'pin-wrap',
-  html: '<div class="mid-pin"><div class="mid-dot"></div><span class="mid-label">Middle</span></div>',
-  iconSize: [44, 44],
-  iconAnchor: [22, 22],
-  popupAnchor: [0, -14],
-})
 
 const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
 

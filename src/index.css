@@ -111,8 +111,8 @@ select { padding: 0.55rem 0; cursor: pointer; appearance: none; background: no-r
   align-items: center;
   height: 64px;
   padding: 0 clamp(1.25rem, 3vw, 2.5rem);
-  background: var(--charcoal);
-  color: #fff;
+  background: var(--paper);
+  color: var(--ink);
 }
 .logo { font-size: 1.2rem; font-weight: 500; letter-spacing: -0.03em; }
 .hero {
@@ -120,8 +120,19 @@ select { padding: 0.55rem 0; cursor: pointer; appearance: none; background: no-r
   display: flex;
   flex-direction: column;
   padding: 0 clamp(1.25rem, 3vw, 2.5rem);
-  border-bottom: 1px solid var(--rule);
 }
+/* The real-map strip at the foot of the hero, ending in a red band. */
+.hero-visual {
+  position: relative;
+  flex: none;
+  height: clamp(220px, 34vh, 380px);
+  margin: 0 calc(-1 * clamp(1.25rem, 3vw, 2.5rem));
+  border-top: 1px solid var(--rule);
+  border-bottom: 12px solid var(--red);
+}
+.hero-visual .map { cursor: default; }
+/* Overlap map tiles by half a pixel so no hairline seams show between them. */
+.map .leaflet-tile-container img.leaflet-tile { width: 256.5px !important; height: 256.5px !important; }
 
 .hero-main {
   flex: 1;

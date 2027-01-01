@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { CODE_PATTERN, store, type CreatedSession } from '../lib/store'
+import { LandingMap } from './LandingMap'
 
 type Mode = 'closed' | 'name' | 'code'
 
@@ -193,6 +194,7 @@ export function Landing({ onCreated, onJoined, notice }: Props) {
             </button>
           </div>
         </div>
+        <LandingMap />
       </section>
 
       <section className="how" id="how">

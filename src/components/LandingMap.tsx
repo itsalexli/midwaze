@@ -1,0 +1,74 @@
+import { useEffect } from 'react'
+import L from 'leaflet'
+import { MapContainer, Marker, Polyline, TileLayer, useMap } from 'react-leaflet'
+import 'leaflet/dist/leaflet.css'
+import { geometricMedian } from '../lib/geo'
+import { colorFor } from '../lib/colors'
+import { midpointIcon, personIcon } from '../lib/mapIcons'
+
+// Three friends across Toronto, and the fair middle between them.
+const FRIENDS = [
+  { name: 'Ana', lat: 43.6547, lng: -79.4007 }, // Kensington Market
+  { name: 'Ben', lat: 43.6503, lng: -79.3596 }, // Distillery District
+  { name: 'Cai', lat: 43.6708, lng: -79.3899 }, // Yorkville
+]
+const MIDDLE = geometricMedian(FRIENDS)
+// Blue, black and amber, so the red stays with the middle.
+const COLORS = [colorFor(2), colorFor(1), colorFor(3)]
+
+function Fit() {
+  const map = useMap()
+  useEffect(() => {
+    const fit = () =>
+      map.fitBounds(L.latLngBounds(FRIENDS.map((f) => [f.lat, f.lng])), { paddingTopLeft: [40, 64], paddingBottomRight: [40, 28], animate: false })
+    fit()
+    const ro = new ResizeObserver(() => {
+      map.invalidateSize({ pan: false })
+      fit()
+    })
+    ro.observe(map.getContainer())
+    return () => ro.disconnect()
+  }, [map])
+  return null
+}
+
+/** A still strip of a real street map at the foot of the landing page. */
+export function LandingMap() {
+  return (
+    <div className="hero-visual" aria-hidden="true">
+      <MapContainer
+        className="map"
+        center={[MIDDLE.lat, MIDDLE.lng]}
+        zoom={12}
+        zoomSnap={0.5}
+        zoomControl={false}
+        dragging={false}
+        scrollWheelZoom={false}
+        doubleClickZoom={false}
+        touchZoom={false}
+        boxZoom={false}
+        keyboard={false}
+      >
+        <TileLayer
+          attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+          url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
+        />
+        <Fit />
+        {FRIENDS.map((f, i) => (
+          <Polyline
+            key={`l${f.name}`}
+            positions={[
+              [f.lat, f.lng],
+              [MIDDLE.lat, MIDDLE.lng],
+            ]}
+            pathOptions={{ color: COLORS[i], weight: 2.5, opacity: 0.95, interactive: false }}
+          />
+        ))}
+        {FRIENDS.map((f, i) => (
+          <Marker key={f.name} position={[f.lat, f.lng]} icon={personIcon(f.name, COLORS[i])} interactive={false} />
+        ))}
+        <Marker position={[MIDDLE.lat, MIDDLE.lng]} icon={midpointIcon} interactive={false} zIndexOffset={1000} />
+      </MapContainer>
+    </div>
+  )
+}
