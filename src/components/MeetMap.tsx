@@ -213,15 +213,16 @@ export function MeetMap({ people, plan, area: areaProp, touchScroll = false, exp
       {plan && people.length > 1 && (
         <Marker position={[plan.midpoint.lat, plan.midpoint.lng]} icon={midpointIcon} zIndexOffset={1000}>
           <Popup>
-            <strong>Midway</strong>
-            <br />
-            <a
-              href={`https://www.google.com/maps/search/?api=1&query=${plan.midpoint.lat},${plan.midpoint.lng}`}
-              target="_blank"
-              rel="noreferrer"
-            >
-              Open in Google Maps
-            </a>
+            <div className="midway-popup">
+              <strong>Midway</strong>
+              <a
+                href={`https://www.google.com/maps/search/?api=1&query=${plan.midpoint.lat},${plan.midpoint.lng}`}
+                target="_blank"
+                rel="noreferrer"
+              >
+                Open in Google Maps
+              </a>
+            </div>
           </Popup>
         </Marker>
       )}
