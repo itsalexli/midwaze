@@ -141,36 +141,65 @@ select { padding: 0.55rem 0; cursor: pointer; appearance: none; background: no-r
 .topbar-link:last-child { justify-self: end; }
 .topbar-link:hover { color: var(--red); }
 
-.mega {
+.hero-main { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: clamp(2rem, 5vw, 3.5rem); margin: 3rem 0; }
+.headline {
   position: relative;
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
+  margin: 0;
+  max-width: 14ch;
   text-transform: uppercase;
-  font-size: clamp(4rem, 15.5vw, 15rem);
-  letter-spacing: -0.065em;
-  line-height: 0.82;
-  margin: 3rem 0;
+  font-size: clamp(3.2rem, 9.5vw, 9.5rem);
+  letter-spacing: -0.06em;
+  line-height: 0.86;
 }
-.mega-line { display: flex; align-items: center; gap: 0.12em; white-space: nowrap; }
-.mega-line.indent { padding-left: 0.04em; }
-.rule { display: inline-block; height: 0.07em; width: 1.05em; background: currentColor; transform: translateY(-0.04em); }
-.mega .sticker {
-  position: absolute;
-  right: 6%;
-  top: 34%;
-  font-size: clamp(1.1rem, 3.2vw, 2.6rem);
+.headline .sticker {
+  position: relative;
+  top: -1.1em;
+  margin-left: 0.3em;
+  font-size: clamp(1rem, 2.4vw, 2rem);
   letter-spacing: -0.04em;
 }
 .hero-foot { display: flex; justify-content: space-between; gap: 1rem; font-size: clamp(1rem, 1.4vw, 1.15rem); }
 .hero-foot p { margin: 0; }
 .hero-foot .right { text-align: right; }
 
-.start { padding: clamp(2.5rem, 6vw, 5rem) clamp(1.25rem, 3vw, 2.5rem); }
-.start-form { display: flex; gap: 1.5rem; align-items: flex-end; margin-top: 1rem; max-width: 980px; }
-.start-form input { font-size: clamp(1.3rem, 2.6vw, 2.2rem); letter-spacing: -0.03em; padding: 0.4rem 0; }
-.start-form .btn-primary { white-space: nowrap; }
+/* Start form: a lone button that slides open sideways into a name field. */
+.start-form { display: flex; align-items: flex-end; width: 100%; max-width: 980px; gap: 0; transition: gap 0.45s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.start-form.open { gap: 1.5rem; }
+.start-field {
+  flex: 0 1 0;
+  min-width: 0;
+  overflow: hidden;
+  opacity: 0;
+  transition: flex-grow 0.45s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.3s ease;
+}
+.start-form.open .start-field { flex-grow: 1; opacity: 1; }
+.start-field input {
+  width: 100%;
+  color: #fff;
+  border-bottom-color: rgb(255 255 255 / 0.6);
+  font-size: clamp(1.15rem, 2.6vw, 2.2rem);
+  letter-spacing: -0.03em;
+  padding: 0.4rem 0;
+}
+.start-field input::placeholder { color: rgb(255 255 255 / 0.45); }
+.start-field input:focus { border-bottom-color: var(--red); box-shadow: 0 1px 0 var(--red); }
+.btn-start {
+  flex: none;
+  background: #fff;
+  color: var(--ink);
+  border: 0;
+  min-height: 52px;
+  padding: 0 1.4rem;
+  text-transform: uppercase;
+  font-size: clamp(0.9rem, 1.3vw, 1.1rem);
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+.btn-start:hover:not(:disabled), .btn-start:focus-visible { background: var(--red); color: #fff; }
+.btn-start:disabled { opacity: 0.7; cursor: default; }
+.hero .form-error { color: #ff8a7d; margin: -1.5rem 0 0; }
 
 .how { padding: clamp(2.5rem, 6vw, 5rem) clamp(1.25rem, 3vw, 2.5rem) 4rem; }
 .section-mega { text-transform: uppercase; font-size: clamp(2.6rem, 8vw, 6.5rem); letter-spacing: -0.06em; line-height: 0.9; margin-bottom: 2rem; }
@@ -181,7 +210,8 @@ select { padding: 0.55rem 0; cursor: pointer; appearance: none; background: no-r
 @media (max-width: 640px) {
   .topbar { grid-template-columns: 1fr 1fr; }
   .topbar-link:first-of-type { display: none; }
-  .start-form { flex-direction: column; align-items: stretch; }
+  .start-form.open { gap: 0.75rem; }
+  .btn-start { padding: 0 1rem; }
   .how-list li { grid-template-columns: 3rem 1fr; }
 }
 
@@ -562,7 +592,7 @@ select { padding: 0.55rem 0; cursor: pointer; appearance: none; background: no-r
 
   /* Landing */
   .hero { min-height: calc(100svh - 7rem); padding-top: env(safe-area-inset-top); }
-  .start, .how { padding-left: calc(1.25rem + env(safe-area-inset-left)); padding-right: calc(1.25rem + env(safe-area-inset-right)); }
+  .how { padding-left: calc(1.25rem + env(safe-area-inset-left)); padding-right: calc(1.25rem + env(safe-area-inset-right)); }
 }
 
 @media (prefers-reduced-motion: reduce) {

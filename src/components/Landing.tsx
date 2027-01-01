@@ -1,13 +1,27 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { store } from '../lib/store'
 
 export function Landing({ onCreated }: { onCreated: (id: string) => void }) {
   const [title, setTitle] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  // The form starts as a single button and slides open into a name field.
+  const [open, setOpen] = useState(false)
+  const inputRef = useRef<HTMLInputElement>(null)
+  const phone = typeof window !== 'undefined' && window.innerWidth < 640
+
+  const openField = () => {
+    setOpen(true)
+    // Focus after the field has started to grow, so the caret lands inside it.
+    window.setTimeout(() => inputRef.current?.focus(), 60)
+  }
 
   const start = async (e: React.FormEvent) => {
     e.preventDefault()
+    if (!open) {
+      openField()
+      return
+    }
     setBusy(true)
     setError(null)
     try {
@@ -26,23 +40,52 @@ export function Landing({ onCreated }: { onCreated: (id: string) => void }) {
           <a href="#how" className="topbar-link">
             How it works ▾
           </a>
-          <a href="#start" className="topbar-link">
+          <a
+            href="#start"
+            className="topbar-link"
+            onClick={(e) => {
+              e.preventDefault()
+              openField()
+            }}
+          >
             Let’s go
           </a>
         </header>
 
-        <h1 className="mega" aria-label="Meet in the middle">
-          <span className="mega-line">Meet</span>
-          <span className="mega-line indent">
-            <span className="rule" aria-hidden="true" /> in the
-          </span>
-          <span className="mega-line">
-            Middle <span className="rule" aria-hidden="true" />
-          </span>
-          <span className="sticker" aria-hidden="true">
-            Fair spot
-          </span>
-        </h1>
+        <div className="hero-main">
+          <h1 className="headline">
+            Closer to everyone at once.
+            <span className="sticker" aria-hidden="true">
+              Fair spot
+            </span>
+          </h1>
+
+          <form onSubmit={start} className={`start-form ${open ? 'open' : ''}`} id="start">
+            <div className="start-field">
+              <input
+                ref={inputRef}
+                type="text"
+                placeholder={phone ? 'Name it (optional)' : 'Name it (optional), e.g. Friday dinner'}
+                maxLength={80}
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Escape' && !title) setOpen(false)
+                }}
+                onBlur={(e) => {
+                  // Fold back into the button if they click away without typing.
+                  if (!title && !e.currentTarget.form?.contains(e.relatedTarget as Node | null)) setOpen(false)
+                }}
+                aria-label="Meetup name"
+                tabIndex={open ? 0 : -1}
+              />
+            </div>
+            <button className="btn-start" disabled={busy}>
+              {busy ? 'Starting…' : title.trim() ? 'Search →' : 'Start a meetup →'}
+            </button>
+          </form>
+          {error && <p className="form-error">{error}</p>}
+        </div>
 
         <div className="hero-foot">
           <p>
@@ -58,24 +101,6 @@ export function Landing({ onCreated }: { onCreated: (id: string) => void }) {
             Things to do
           </p>
         </div>
-      </section>
-
-      <section className="start light" id="start">
-        <p className="eyebrow">New meetup</p>
-        <form onSubmit={start} className="start-form">
-          <input
-            type="text"
-            placeholder="Name it (optional), e.g. Friday dinner"
-            maxLength={80}
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            aria-label="Meetup name"
-          />
-          <button className="btn-primary" disabled={busy}>
-            {busy ? 'Starting…' : 'Start a meetup →'}
-          </button>
-        </form>
-        {error && <p className="form-error">{error}</p>}
       </section>
 
       <section className="how" id="how">
