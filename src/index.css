@@ -700,6 +700,8 @@ select { padding: 0.55rem 0; cursor: pointer; appearance: none; background: no-r
   /* Landing */
   .hero { min-height: calc(100svh - 7rem); padding-top: env(safe-area-inset-top); }
   .how { padding-left: calc(1.25rem + env(safe-area-inset-left)); padding-right: calc(1.25rem + env(safe-area-inset-right)); }
+  /* Scale with the screen like the headline, so it stays small and on two lines. */
+  .lede { font-size: min(3.05vw, 1.25rem); max-width: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {
