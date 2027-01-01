@@ -41,6 +41,8 @@ a { color: inherit; }
 .small { font-size: 0.82rem; }
 ::selection { background: var(--red); color: #fff; }
 :focus-visible { outline: 2px solid var(--red); outline-offset: 2px; }
+/* Fields already show focus with their red underline. */
+input[type='text']:focus-visible, select:focus-visible { outline: none; }
 
 /* ---------- buttons & inputs */
 .btn-primary {
@@ -488,6 +490,7 @@ select { padding: 0.55rem 0; cursor: pointer; appearance: none; background: no-r
   padding: 0.45rem 0.75rem;
   font-size: 0.85rem;
   letter-spacing: -0.01em;
+  white-space: nowrap;
   display: inline-flex;
   align-items: center;
   gap: 0.45rem;
@@ -499,7 +502,6 @@ select { padding: 0.55rem 0; cursor: pointer; appearance: none; background: no-r
 .chip.on { background: var(--ink); color: #fff; }
 /* Filled when on; the ink swatch turns white so it doesn't vanish on the dark chip. */
 .chip.on .chip-swatch { background: var(--chip-on, var(--chip)); box-shadow: none; }
-.chip-n { font-size: 0.72rem; opacity: 0.7; }
 .area-row { display: flex; align-items: center; gap: 0.8rem; margin-top: 1.1rem; }
 .area-row label { flex: none; min-width: 2.6rem; }
 .sort-row { margin: 0.6rem 0 0.5rem; }
@@ -716,7 +718,9 @@ select { padding: 0.55rem 0; cursor: pointer; appearance: none; background: no-r
 
   /* Comfortable touch targets (44px+) and 16px inputs so iOS doesn't zoom in. */
   .invite-copy, .area-row select { min-height: 44px; }
-  .chip { min-height: 44px; padding: 0 0.9rem; font-size: 0.9rem; }
+  /* All three fit on one row down to a 360px-wide phone. */
+  .chip { min-height: 44px; padding: 0 0.6rem; }
+  .chips { gap: 0.4rem; }
   .icon-btn { width: 44px; height: 44px; margin-right: -0.6rem; }
   .place { min-height: 60px; padding: 0.75rem 0.25rem; }
   .btn-primary { min-height: 50px; }
@@ -738,6 +742,12 @@ select { padding: 0.55rem 0; cursor: pointer; appearance: none; background: no-r
   .how { padding-left: calc(1.25rem + env(safe-area-inset-left)); padding-right: calc(1.25rem + env(safe-area-inset-right)); }
   /* Scale with the screen like the headline, so it stays small and on two lines. */
   .lede { font-size: min(3.05vw, 1.25rem); max-width: none; }
+}
+
+/* Small phones (iPhone SE, older Androids): keep the three kinds on one row. */
+@media (max-width: 380px) {
+  .chips { gap: 0.3rem; }
+  .chip { padding: 0 0.45rem; font-size: 0.78rem; gap: 0.35rem; }
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -53,8 +53,6 @@ export function PlacesPanel(props: Props) {
     const t = window.setInterval(() => setNow(new Date()), 60_000)
     return () => window.clearInterval(t)
   }, [])
-  const counts = new Map<CategoryId, number>()
-  for (const p of places) counts.set(p.category, (counts.get(p.category) ?? 0) + 1)
 
   return (
     <section className="panel-section">
@@ -82,7 +80,6 @@ export function PlacesPanel(props: Props) {
             >
               <span className="chip-swatch" aria-hidden="true" />
               {c.label}
-              {on && counts.get(c.id) ? <span className="chip-n">{counts.get(c.id)}</span> : null}
             </button>
           )
         })}
@@ -112,7 +109,7 @@ export function PlacesPanel(props: Props) {
         </label>
         <select
           id="sort-select"
-          title={sort === 'best' ? 'Distances show the longest trip anyone would make' : 'Distances are from the midway'}
+          title={sort === 'best' ? 'Places where nobody has a long trip come first' : 'Places nearest the midway come first'}
           value={sort} onChange={(e) => setSort(e.target.value as SortMode)}>
           <option value="best">Fairest for everyone</option>
           <option value="closest">Closest to the midway</option>
@@ -163,7 +160,7 @@ export function PlacesPanel(props: Props) {
                       {p.address ? `, ${p.address}` : ''}
                     </span>
                   </span>
-                  <span className="place-dist">{formatDistance(sort === 'best' ? p.worstTripM : p.distanceM)}</span>
+                  <span className="place-dist">{formatDistance(p.distanceM)}</span>
                 </button>
               </li>
             )
