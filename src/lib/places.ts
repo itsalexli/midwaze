@@ -37,7 +37,7 @@ export interface Place {
   openingHours?: string
   website?: string
   osmUrl: string
-  /** 0–1: how well the place is documented in OpenStreetMap (see qualityOf). */
+  /** −1 to 1: how good a pick it's likely to be, from its OpenStreetMap tags (see qualityOf). */
   quality: number
 }
 
@@ -58,6 +58,9 @@ const FUN_TOURISM = ['museum', 'gallery', 'attraction', 'aquarium', 'zoo', 'them
 /** The category and a short label for what kind of place it is, matching FILTERS. */
 function categorize(tags: Record<string, string>): { category: CategoryId; kind: string } | null {
   const { amenity, leisure, tourism, shop } = tags
+  // Juice, doughnut and frozen-yogurt counters are snack stops, not dinner.
+  if (amenity === 'fast_food' && /juice|donut|frozen_yogurt|ice_cream|bubble_tea|coffee|popcorn|dessert/.test(tags.cuisine ?? ''))
+    return { category: 'cafe', kind: 'Snack bar' }
   if (['restaurant', 'fast_food', 'food_court', 'pub', 'biergarten'].includes(amenity))
     return { category: 'restaurant', kind: amenity === 'restaurant' ? 'Restaurant' : prettify(amenity)! }
   if (amenity === 'cafe') return { category: 'cafe', kind: 'Café' }
@@ -75,8 +78,11 @@ function categorize(tags: Record<string, string>): { category: CategoryId; kind:
 /** Closed, or too small to be worth the trip (parkettes, playgrounds). */
 function skip(tags: Record<string, string>, el: OverpassElement): boolean {
   if (tags.disused === 'yes' || tags.opening_hours === 'closed' || tags.end_date) return true
+  // Staff canteens and seating areas aren't places to meet.
+  if (tags.access === 'private' || tags.access === 'no' || tags.access === 'employees') return true
+  if (/\b(seating|cafeteria|canteen|staff|employees?)\b/i.test(tags.name ?? '')) return true
+  if ((tags.leisure === 'park' || tags.leisure === 'garden') && /school|parkette|playground/i.test(tags.name ?? '')) return true
   if (tags.leisure === 'park' || tags.leisure === 'garden') {
-    if (/parkette|playground/i.test(tags.name ?? '')) return true
     const b = el.bounds
     if (!b) return true
     // Rough size from the bounding box; a park under ~5,000 m² is a parkette.
@@ -102,9 +108,14 @@ export function qualityOf(tags: Record<string, string>): number {
   if (tags.cuisine) q += 0.1
   if (tags.phone || tags['contact:phone']) q += 0.1
   if (tags['addr:street']) q += 0.05
-  // Fairest-for-everyone favours a local spot over a chain outlet nearby.
+  // Fairest-for-everyone favours a local, sit-down spot over a chain outlet,
+  // a fast-food counter or a patch of grass nearby.
   if (chain) q -= 0.3
-  return Math.max(0, Math.min(1, q))
+  if (tags.amenity === 'fast_food' || tags.amenity === 'food_court') q -= 0.35
+  if (tags.leisure === 'park' || tags.leisure === 'garden') q -= 0.35
+  // A name in all lower case is usually a hasty or test entry.
+  if (tags.name && tags.name === tags.name.toLowerCase() && /[a-z]/.test(tags.name)) q -= 0.4
+  return Math.max(-1, Math.min(1, q))
 }
 
 function prettify(value?: string): string | undefined {
@@ -141,10 +152,10 @@ export function parsePlaces(elements: OverpassElement[], midpoint: LatLng, area:
     if (area.kind === 'polygon' && !pointInPolygon(location, area.ring)) continue
     if (area.kind === 'circle' && distanceMeters(location, area.center) > area.radiusM * 1.02) continue
     // The same business is sometimes mapped twice (a point and a building):
-    // same name within 60 m counts as one place.
+    // same name within 150 m counts as one place.
     const key = tags.name.trim().toLowerCase()
     const spots = seen.get(key) ?? []
-    if (spots.some((q) => distanceMeters(q, location) < 60)) continue
+    if (spots.some((q) => distanceMeters(q, location) < 150)) continue
     seen.set(key, [...spots, location])
     const street = [tags['addr:housenumber'], tags['addr:street']].filter(Boolean).join(' ')
     places.push({
@@ -154,7 +165,7 @@ export function parsePlaces(elements: OverpassElement[], midpoint: LatLng, area:
       location,
       distanceM: distanceMeters(location, midpoint),
       address: [street, tags['addr:city']].filter(Boolean).join(', ') || undefined,
-      cuisine: prettify(tags.cuisine),
+      cuisine: prettify(tags.cuisine?.split(';').slice(0, 2).join(';')),
       kind,
       openingHours: tags.opening_hours,
       website: tags.website ?? tags['contact:website'],

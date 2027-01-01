@@ -62,7 +62,8 @@ describe('rankPlaces', () => {
 describe('place filters', () => {
   it('match between the browser and the server function', async () => {
     const client = await import('./places')
-    const server = await import('../../api/places')
+    // Built as a path so the browser build's type-check doesn't pull in Node types.
+    const server = await import(/* @vite-ignore */ ['..', '..', 'api', 'places'].join('/'))
     expect(server.FILTERS).toEqual(client.FILTERS)
   })
 })
