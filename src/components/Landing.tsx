@@ -113,105 +113,107 @@ export function Landing({ onCreated, onJoined, notice }: Props) {
 
   return (
     <div className="landing">
-      <header className="topbar">
-        <span className="logo">
-          <svg className="logo-mark" viewBox="0 0 32 32" aria-hidden="true">
-            <rect width="32" height="32" fill="#343434" />
-            <path d="M5 9h22M5 23h22" stroke="#fff" strokeWidth="2" />
-            <circle cx="16" cy="16" r="5" fill="#e43424" />
-          </svg>
-          Midwaze
-        </span>
-      </header>
-      <section className="hero">
+      <div className="landing-top">
+        <header className="topbar">
+          <span className="logo">
+            <svg className="logo-mark" viewBox="0 0 32 32" aria-hidden="true">
+              <rect width="32" height="32" fill="#343434" />
+              <path d="M5 9h22M5 23h22" stroke="#fff" strokeWidth="2" />
+              <circle cx="16" cy="16" r="5" fill="#e43424" />
+            </svg>
+            Midwaze
+          </span>
+        </header>
+        <section className="hero">
 
-        <div className="hero-main">
-          {notice && (
-            <p className="notice" role="alert">
-              {notice}
+          <div className="hero-main">
+            {notice && (
+              <p className="notice" role="alert">
+                {notice}
+              </p>
+            )}
+            <h1 className="headline">
+              <span className="headline-line enter" style={{ '--i': 0 } as React.CSSProperties}>
+                Closer to <em>everyone</em>
+              </span>
+              <span className="headline-line enter" style={{ '--i': 1 } as React.CSSProperties}>
+                at once.
+              </span>
+            </h1>
+            <p className="lede enter" style={{ '--i': 2 } as React.CSSProperties}>
+              Midwaze finds the midway between everyone’s addresses and shows the restaurants, cafés and things to do
+              around it.
             </p>
-          )}
-          <h1 className="headline">
-            <span className="headline-line enter" style={{ '--i': 0 } as React.CSSProperties}>
-              Closer to <em>everyone</em>
-            </span>
-            <span className="headline-line enter" style={{ '--i': 1 } as React.CSSProperties}>
-              at once.
-            </span>
-          </h1>
-          <p className="lede enter" style={{ '--i': 2 } as React.CSSProperties}>
-            Midwaze finds the midway between everyone’s addresses and shows the restaurants, cafés and things to do
-            around it.
-          </p>
 
-          <div className="start enter" style={{ '--i': 3 } as React.CSSProperties}>
-            <form onSubmit={submit} className={`start-form ${mode !== 'closed' ? 'open' : ''}`} noValidate>
-              <div
-                className={`start-field ${shaking ? 'shake' : ''} ${error ? 'invalid' : ''}`}
-                onAnimationEnd={(e) => e.animationName === 'shake' && setShaking(false)}
-              >
-                {mode !== 'closed' && (
-                  <input
-                    key={mode}
-                    ref={inputRef}
-                    className={mode === 'code' ? 'code-input' : undefined}
-                    type="text"
-                    value={value}
-                    placeholder={mode === 'code' ? '4-digit code' : 'Name it, like Friday dinner'}
-                    maxLength={mode === 'code' ? 4 : 40}
-                    inputMode={mode === 'code' ? 'numeric' : 'text'}
-                    autoComplete="off"
-                    enterKeyHint="go"
-                    aria-label={mode === 'code' ? 'Room code' : 'Meetup name'}
-                    aria-invalid={!!error}
-                    aria-describedby={error ? 'start-error' : undefined}
-                    onChange={(e) => {
-                      setError(null)
-                      if (mode === 'code') {
-                        const digits = e.target.value.replace(/\D/g, '').slice(0, 4)
-                        setCode(digits)
-                        if (digits.length === 4) void join(digits)
-                      } else {
-                        setTitle(e.target.value)
-                      }
-                    }}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Escape') close()
-                    }}
-                    onBlur={collapseIfEmpty}
-                  />
-                )}
-              </div>
+            <div className="start enter" style={{ '--i': 3 } as React.CSSProperties}>
+              <form onSubmit={submit} className={`start-form ${mode !== 'closed' ? 'open' : ''}`} noValidate>
+                <div
+                  className={`start-field ${shaking ? 'shake' : ''} ${error ? 'invalid' : ''}`}
+                  onAnimationEnd={(e) => e.animationName === 'shake' && setShaking(false)}
+                >
+                  {mode !== 'closed' && (
+                    <input
+                      key={mode}
+                      ref={inputRef}
+                      className={mode === 'code' ? 'code-input' : undefined}
+                      type="text"
+                      value={value}
+                      placeholder={mode === 'code' ? '4-digit code' : 'Name it, like Friday dinner'}
+                      maxLength={mode === 'code' ? 4 : 40}
+                      inputMode={mode === 'code' ? 'numeric' : 'text'}
+                      autoComplete="off"
+                      enterKeyHint="go"
+                      aria-label={mode === 'code' ? 'Room code' : 'Meetup name'}
+                      aria-invalid={!!error}
+                      aria-describedby={error ? 'start-error' : undefined}
+                      onChange={(e) => {
+                        setError(null)
+                        if (mode === 'code') {
+                          const digits = e.target.value.replace(/\D/g, '').slice(0, 4)
+                          setCode(digits)
+                          if (digits.length === 4) void join(digits)
+                        } else {
+                          setTitle(e.target.value)
+                        }
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Escape') close()
+                      }}
+                      onBlur={collapseIfEmpty}
+                    />
+                  )}
+                </div>
+                <button
+                  ref={buttonRef}
+                  className="btn-start"
+                  disabled={busy}
+                  style={labelWidth ? ({ '--label-w': `${labelWidth}px` } as React.CSSProperties) : undefined}
+                >
+                  <span key={label} ref={labelRef} className={touched ? 'swap' : undefined}>
+                    {label}
+                  </span>
+                </button>
+              </form>
+              <p id="start-error" className="start-error" role="alert">
+                {error}
+              </p>
               <button
-                ref={buttonRef}
-                className="btn-start"
-                disabled={busy}
-                style={labelWidth ? ({ '--label-w': `${labelWidth}px` } as React.CSSProperties) : undefined}
+                type="button"
+                className="link-subtle"
+                onClick={() => {
+                  setCode('')
+                  openAs(mode === 'code' ? 'name' : 'code')
+                }}
               >
-                <span key={label} ref={labelRef} className={touched ? 'swap' : undefined}>
-                  {label}
+                <span key={mode === 'code' ? 'new' : 'code'} className={touched ? 'swap' : undefined}>
+                  {mode === 'code' ? 'Start a new meetup instead' : 'Have a room code?'}
                 </span>
               </button>
-            </form>
-            <p id="start-error" className="start-error" role="alert">
-              {error}
-            </p>
-            <button
-              type="button"
-              className="link-subtle"
-              onClick={() => {
-                setCode('')
-                openAs(mode === 'code' ? 'name' : 'code')
-              }}
-            >
-              <span key={mode === 'code' ? 'new' : 'code'} className={touched ? 'swap' : undefined}>
-                {mode === 'code' ? 'Start a new meetup instead' : 'Have a room code?'}
-              </span>
-            </button>
+            </div>
           </div>
-        </div>
-        <LandingMap />
-      </section>
+          <LandingMap />
+        </section>
+      </div>
 
       <section className="how" id="how">
         <h2 className="section-title">How it works</h2>
