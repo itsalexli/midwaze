@@ -133,6 +133,32 @@ select { padding: 0.55rem 0; cursor: pointer; appearance: none; background: no-r
   border-bottom: 12px solid var(--red);
 }
 .hero-visual .map { cursor: default; }
+/* Reveal, played once (see LandingMap). Markers sit in order: 3 friends, then Midway. */
+.hero-visual.reveal:not(.play) .pin,
+.hero-visual.reveal:not(.play) .mid-dot,
+.hero-visual.reveal:not(.play) .mid-label { opacity: 0; }
+.hero-visual.reveal:not(.play) .draw-line { opacity: 0; }
+.hero-visual.play .draw-line { stroke-dasharray: 1; stroke-dashoffset: 1; }
+.hero-visual.play .pin { animation: pin-drop 0.5s var(--ease) both; }
+.hero-visual.play .leaflet-marker-pane > :nth-child(2) .pin { animation-delay: 0.12s; }
+.hero-visual.play .leaflet-marker-pane > :nth-child(3) .pin { animation-delay: 0.24s; }
+.hero-visual.play .draw-line { animation: line-draw 0.9s cubic-bezier(0.55, 0, 0.3, 1) 0.45s forwards; }
+.hero-visual.play .mid-dot { animation: mid-pop 0.5s var(--ease) 1.3s both; }
+.hero-visual.play .mid-dot::after {
+  content: '';
+  position: absolute;
+  inset: -5px;
+  border-radius: 50%;
+  border: 2px solid var(--red);
+  opacity: 0;
+  animation: mid-ripple 0.9s ease-out 1.45s;
+}
+.hero-visual.play .mid-label { animation: label-in 0.35s var(--ease) 1.6s both; }
+@keyframes pin-drop { from { opacity: 0; transform: translateY(-14px); } to { opacity: 1; transform: none; } }
+@keyframes line-draw { to { stroke-dashoffset: 0; } }
+@keyframes mid-pop { 0% { opacity: 0; transform: scale(0); } 70% { opacity: 1; transform: scale(1.2); } 100% { opacity: 1; transform: scale(1); } }
+@keyframes mid-ripple { from { opacity: 0.7; transform: scale(1); } to { opacity: 0; transform: scale(2.6); } }
+@keyframes label-in { from { opacity: 0; transform: translateX(-6px); } to { opacity: 1; transform: none; } }
 /* Overlap map tiles by half a pixel so no hairline seams show between them. */
 .map .leaflet-tile-container img.leaflet-tile { width: 256.5px !important; height: 256.5px !important; }
 

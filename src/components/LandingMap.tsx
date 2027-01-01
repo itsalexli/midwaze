@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import L from 'leaflet'
 import { MapCredit } from './MapCredit'
 import { MapContainer, Marker, Polyline, TileLayer, useMap } from 'react-leaflet'
@@ -33,10 +33,41 @@ function Fit() {
   return null
 }
 
-/** A still strip of a real street map at the foot of the landing page. */
+/**
+ * Plays once when the strip scrolls into view: friends' pins drop in, their
+ * lines draw toward the middle, then Midway pops in. Skipped when the visitor
+ * prefers reduced motion.
+ */
+function useRevealOnce() {
+  const ref = useRef<HTMLDivElement>(null)
+  const [state, setState] = useState<'still' | 'waiting' | 'play'>(() =>
+    typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'still' : 'waiting',
+  )
+  useEffect(() => {
+    const el = ref.current
+    if (state !== 'waiting' || !el) return
+    const io = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) {
+          // Lines draw by dash offset; pathLength=1 makes that work at any length.
+          el.querySelectorAll('path.draw-line').forEach((p) => p.setAttribute('pathLength', '1'))
+          setState('play')
+          io.disconnect()
+        }
+      },
+      { threshold: 0.45 },
+    )
+    io.observe(el)
+    return () => io.disconnect()
+  }, [state])
+  return { ref, className: state === 'still' ? '' : state === 'waiting' ? 'reveal' : 'reveal play' }
+}
+
+/** A strip of a real street map at the foot of the landing page. */
 export function LandingMap() {
+  const reveal = useRevealOnce()
   return (
-    <div className="hero-visual" aria-hidden="true">
+    <div ref={reveal.ref} className={`hero-visual ${reveal.className}`} aria-hidden="true">
       <MapContainer
         className="map"
         center={[MIDDLE.lat, MIDDLE.lng]}
@@ -63,7 +94,7 @@ export function LandingMap() {
               [f.lat, f.lng],
               [MIDDLE.lat, MIDDLE.lng],
             ]}
-            pathOptions={{ color: COLORS[i], weight: 2.5, opacity: 0.95, interactive: false }}
+            pathOptions={{ color: COLORS[i], weight: 2.5, opacity: 0.95, interactive: false, className: 'draw-line' }}
           />
         ))}
         {FRIENDS.map((f, i) => (
