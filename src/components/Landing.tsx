@@ -31,7 +31,7 @@ export function Landing({ onCreated, onJoined, notice }: Props) {
     : mode === 'code'
       ? 'Join'
       : mode === 'name' && title.trim()
-        ? 'Search'
+        ? 'Start'
         : 'Start a meetup'
 
   // The button eases between label widths instead of jumping.
