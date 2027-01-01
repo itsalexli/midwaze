@@ -36,8 +36,15 @@ export function Landing({ onCreated, onJoined, notice }: Props) {
         : 'Start a meetup'
 
   // The button eases between label widths instead of jumping.
+  // Re-measures whenever the label's size changes, including when the web font
+  // finishes loading after the first paint (slow on phones).
   useLayoutEffect(() => {
-    if (labelRef.current) setLabelWidth(labelRef.current.offsetWidth)
+    const el = labelRef.current
+    if (!el) return
+    setLabelWidth(el.offsetWidth)
+    const ro = new ResizeObserver(() => setLabelWidth(el.offsetWidth))
+    ro.observe(el)
+    return () => ro.disconnect()
   }, [label])
 
   const buttonRef = useRef<HTMLButtonElement>(null)
