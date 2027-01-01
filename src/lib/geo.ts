@@ -69,8 +69,11 @@ export function geometricMedian(points: LatLng[]): LatLng {
       // Angular (great-circle) distance between the guess and this person.
       const d = Math.acos(Math.min(1, Math.max(-1, v[0] * cur[0] + v[1] * cur[1] + v[2] * cur[2])))
       if (d < 1e-10) return fromVec(v as [number, number, number])
-      for (let k = 0; k < 3; k++) next[k] += v[k] / d
-      wsum += 1 / d
+      // On a sphere the weight is 1/sin(d), not 1/d. They match for nearby
+      // people but drift apart past a few thousand km.
+      const w = 1 / Math.sin(d)
+      for (let k = 0; k < 3; k++) next[k] += v[k] * w
+      wsum += w
     }
     const n = norm(next)
     if (n < 1e-12 || wsum === 0) break

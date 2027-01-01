@@ -52,6 +52,22 @@ describe('geometricMedian across continents', () => {
     expect(m.lat).toBeGreaterThan(70)
     expect(distanceMeters(m, toronto)).toBeCloseTo(distanceMeters(m, beijing), -3)
   })
+
+  it('finds the true minimum for London, New York and Tokyo', () => {
+    const ps = [
+      { lat: 51.5074, lng: -0.1278 },
+      { lat: 40.7128, lng: -74.006 },
+      { lat: 35.6762, lng: 139.6503 },
+    ]
+    const total = (c: { lat: number; lng: number }) => ps.reduce((s, p) => s + distanceMeters(c, p), 0)
+    const m = geometricMedian(ps)
+    // Not stuck on London: the best spot is out near Iceland.
+    expect(distanceMeters(m, ps[0])).toBeGreaterThan(1_000_000)
+    // No nearby point does better.
+    for (const r of [1_000, 10_000, 100_000]) {
+      for (let b = 0; b < 360; b += 30) expect(total(destination(m, r, b))).toBeGreaterThanOrEqual(total(m) - 1)
+    }
+  })
 })
 
 describe('convexHull', () => {
