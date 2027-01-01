@@ -116,7 +116,14 @@ select { padding: 0.55rem 0; cursor: pointer; appearance: none; background: no-r
   background: transparent;
   color: var(--ink);
 }
-.logo { font-size: 1.2rem; font-weight: 500; letter-spacing: -0.03em; }
+.logo { display: inline-flex; align-items: center; gap: 0.55rem; font-size: 1.2rem; font-weight: 500; letter-spacing: -0.03em; }
+.logo-mark { width: 1.45rem; height: 1.45rem; flex: none; display: block; }
+/* Landing load-in: each block rises into place, top to bottom (--i sets the order). */
+.enter { animation: enter 0.75s var(--ease) calc(var(--i, 0) * 0.13s + 0.05s) both; }
+@keyframes enter {
+  from { opacity: 0; transform: translateY(18px); filter: blur(6px); }
+  to { opacity: 1; transform: none; filter: none; }
+}
 .hero {
   min-height: calc(100svh - 64px);
   display: flex;

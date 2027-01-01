@@ -38,6 +38,9 @@ function Fit() {
  * lines draw toward the middle, then Midway pops in. Skipped when the visitor
  * prefers reduced motion.
  */
+/** When the landing page's top-to-bottom load-in has brought this strip on screen. */
+const ENTER_DONE_MS = 1250
+
 function useRevealOnce() {
   const ref = useRef<HTMLDivElement>(null)
   const [state, setState] = useState<'still' | 'waiting' | 'play'>(() =>
@@ -46,19 +49,30 @@ function useRevealOnce() {
   useEffect(() => {
     const el = ref.current
     if (state !== 'waiting' || !el) return
+    const mounted = performance.now()
+    let timer = 0
     const io = new IntersectionObserver(
       (entries) => {
         if (entries.some((e) => e.isIntersecting)) {
-          // Lines draw by dash offset; pathLength=1 makes that work at any length.
-          el.querySelectorAll('path.draw-line').forEach((p) => p.setAttribute('pathLength', '1'))
-          setState('play')
           io.disconnect()
+          // On first load, wait for the page's own load-in to bring the strip on screen.
+          timer = window.setTimeout(
+            () => {
+              // Lines draw by dash offset; pathLength=1 makes that work at any length.
+              el.querySelectorAll('path.draw-line').forEach((p) => p.setAttribute('pathLength', '1'))
+              setState('play')
+            },
+            Math.max(0, ENTER_DONE_MS - (performance.now() - mounted)),
+          )
         }
       },
       { threshold: 0.45 },
     )
     io.observe(el)
-    return () => io.disconnect()
+    return () => {
+      io.disconnect()
+      clearTimeout(timer)
+    }
   }, [state])
   return { ref, className: state === 'still' ? '' : state === 'waiting' ? 'reveal' : 'reveal play' }
 }
@@ -67,7 +81,12 @@ function useRevealOnce() {
 export function LandingMap() {
   const reveal = useRevealOnce()
   return (
-    <div ref={reveal.ref} className={`hero-visual ${reveal.className}`} aria-hidden="true">
+    <div
+      ref={reveal.ref}
+      className={`hero-visual enter ${reveal.className}`}
+      style={{ '--i': 4 } as React.CSSProperties}
+      aria-hidden="true"
+    >
       <MapContainer
         className="map"
         center={[MIDDLE.lat, MIDDLE.lng]}

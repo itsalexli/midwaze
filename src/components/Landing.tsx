@@ -107,7 +107,14 @@ export function Landing({ onCreated, onJoined, notice }: Props) {
   return (
     <div className="landing">
       <header className="topbar">
-        <span className="logo">Midwaze</span>
+        <span className="logo">
+          <svg className="logo-mark" viewBox="0 0 32 32" aria-hidden="true">
+            <rect width="32" height="32" fill="#343434" />
+            <path d="M5 9h22M5 23h22" stroke="#fff" strokeWidth="2" />
+            <circle cx="16" cy="16" r="5" fill="#e43424" />
+          </svg>
+          Midwaze
+        </span>
       </header>
       <section className="hero">
 
@@ -118,17 +125,19 @@ export function Landing({ onCreated, onJoined, notice }: Props) {
             </p>
           )}
           <h1 className="headline">
-            <span className="headline-line">
+            <span className="headline-line enter" style={{ '--i': 0 } as React.CSSProperties}>
               Closer to <em>everyone</em>
             </span>
-            <span className="headline-line">at once.</span>
+            <span className="headline-line enter" style={{ '--i': 1 } as React.CSSProperties}>
+              at once.
+            </span>
           </h1>
-          <p className="lede">
+          <p className="lede enter" style={{ '--i': 2 } as React.CSSProperties}>
             Midwaze finds the midway between everyone’s addresses and shows the restaurants, cafés and things to do
             around it.
           </p>
 
-          <div className="start">
+          <div className="start enter" style={{ '--i': 3 } as React.CSSProperties}>
             <form onSubmit={submit} className={`start-form ${mode !== 'closed' ? 'open' : ''}`} noValidate>
               <div
                 className={`start-field ${shaking ? 'shake' : ''} ${error ? 'invalid' : ''}`}
