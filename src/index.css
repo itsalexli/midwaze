@@ -107,7 +107,7 @@ select { padding: 0.55rem 0; cursor: pointer; appearance: none; background: no-r
 
 
 /* ---------- landing: the same flat look as the meetup screen */
-.landing { min-height: 100%; background: var(--paper) var(--grain); }
+.landing { min-height: 100%; background: var(--grain), linear-gradient(180deg, #e2e2e2 0, #f4f4f4 100svh); }
 .topbar {
   display: flex;
   align-items: center;
