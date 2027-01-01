@@ -6,7 +6,7 @@ import 'leaflet/dist/leaflet.css'
 import type { MeetingPlan, SearchArea } from '../lib/geo'
 import { formatDistance } from '../lib/geo'
 import type { Participant } from '../lib/store'
-import { CATEGORIES, type Place } from '../lib/places'
+import { type Place, describe } from '../lib/places'
 import { CATEGORY_COLORS, colorFor } from '../lib/colors'
 import { midpointIcon, personIcon } from '../lib/mapIcons'
 
@@ -233,7 +233,6 @@ export function MeetMap({ people, plan, area: areaProp, touchScroll = false, exp
 }
 
 function PlacePopup({ place }: { place: Place }) {
-  const cat = CATEGORIES.find((c) => c.id === place.category)!
   const mapsQuery = encodeURIComponent(
     place.address ? `${place.name}, ${place.address}` : `${place.location.lat},${place.location.lng}`,
   )
@@ -242,7 +241,7 @@ function PlacePopup({ place }: { place: Place }) {
     <div className="place-popup">
       <strong>{place.name}</strong>
       <div className="muted">
-        {place.cuisine ?? cat.one}, {formatDistance(place.distanceM)} from midway
+        {describe(place)}, {formatDistance(place.distanceM)} from midway
       </div>
       {place.address && <div>{place.address}</div>}
       {place.openingHours && <div className="muted small">Hours: {place.openingHours}</div>}

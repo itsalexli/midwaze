@@ -32,9 +32,13 @@ export interface Place {
   distanceM: number // from the midpoint
   address?: string
   cuisine?: string
+  /** What kind of place: Restaurant, Fast food, Pub, Bakery, Park… */
+  kind: string
   openingHours?: string
   website?: string
   osmUrl: string
+  /** −1 to 1: how good a pick it's likely to be, from its OpenStreetMap tags (see qualityOf). */
+  quality: number
 }
 
 interface OverpassElement {
@@ -43,20 +47,77 @@ interface OverpassElement {
   lat?: number
   lon?: number
   center?: { lat: number; lon: number }
+  bounds?: { minlat: number; minlon: number; maxlat: number; maxlon: number }
   tags?: Record<string, string>
 }
 
-function categorize(tags: Record<string, string>): CategoryId | null {
-  const { amenity, leisure, tourism } = tags
-  if (amenity === 'restaurant') return 'restaurant'
-  if (amenity === 'cafe') return 'cafe'
-  if (
-    ['cinema', 'theatre', 'arts_centre'].includes(amenity) ||
-    ['bowling_alley', 'escape_game', 'amusement_arcade', 'miniature_golf'].includes(leisure) ||
-    ['museum', 'gallery'].includes(tourism)
-  )
-    return 'fun'
+const FUN_AMENITY = ['cinema', 'theatre', 'arts_centre', 'bar', 'nightclub', 'music_venue', 'karaoke_box', 'events_venue']
+const FUN_LEISURE = ['bowling_alley', 'escape_game', 'amusement_arcade', 'miniature_golf', 'trampoline_park', 'water_park', 'ice_rink']
+const FUN_TOURISM = ['museum', 'gallery', 'attraction', 'aquarium', 'zoo', 'theme_park']
+
+/** The category and a short label for what kind of place it is, matching FILTERS. */
+function categorize(tags: Record<string, string>): { category: CategoryId; kind: string } | null {
+  const { amenity, leisure, tourism, shop } = tags
+  // Juice, doughnut and frozen-yogurt counters are snack stops, not dinner.
+  if (amenity === 'fast_food' && /juice|donut|frozen_yogurt|ice_cream|bubble_tea|coffee|popcorn|dessert/.test(tags.cuisine ?? ''))
+    return { category: 'cafe', kind: 'Snack bar' }
+  if (['restaurant', 'fast_food', 'food_court', 'pub', 'biergarten'].includes(amenity))
+    return { category: 'restaurant', kind: amenity === 'restaurant' ? 'Restaurant' : prettify(amenity)! }
+  if (amenity === 'cafe') return { category: 'cafe', kind: 'Café' }
+  if (amenity === 'ice_cream') return { category: 'cafe', kind: 'Ice cream' }
+  if (shop === 'bakery' || shop === 'pastry') return { category: 'cafe', kind: prettify(shop)! }
+  if (FUN_AMENITY.includes(amenity)) return { category: 'fun', kind: prettify(amenity)! }
+  if (FUN_LEISURE.includes(leisure)) return { category: 'fun', kind: prettify(leisure)! }
+  if (leisure === 'sports_centre' && /climbing|bowling|billiards|table_tennis|golf/.test(tags.sport ?? ''))
+    return { category: 'fun', kind: prettify(tags.sport.split(';')[0])! }
+  if (FUN_TOURISM.includes(tourism)) return { category: 'fun', kind: prettify(tourism)! }
+  if (leisure === 'park' || leisure === 'garden') return { category: 'fun', kind: prettify(leisure)! }
   return null
+}
+
+/** Closed, or too small to be worth the trip (parkettes, playgrounds). */
+function skip(tags: Record<string, string>, el: OverpassElement): boolean {
+  if (tags.disused === 'yes' || tags.opening_hours === 'closed' || tags.end_date) return true
+  // Staff canteens and seating areas aren't places to meet.
+  if (tags.access === 'private' || tags.access === 'no' || tags.access === 'employees') return true
+  if (/\b(seating|cafeteria|canteen|staff|employees?)\b/i.test(tags.name ?? '')) return true
+  if ((tags.leisure === 'park' || tags.leisure === 'garden') && /school|parkette|playground/i.test(tags.name ?? '')) return true
+  // Pet hotels and kennels are sometimes tagged as zoos.
+  if (tags.tourism === 'zoo' && /\b(dog|doggie|pet|kennel|cat)s?\b/i.test(tags.name ?? '')) return true
+  if (tags.leisure === 'park' || tags.leisure === 'garden') {
+    const b = el.bounds
+    if (!b) return true
+    // Rough size from the bounding box; a park under ~5,000 m² is a parkette.
+    const h = (b.maxlat - b.minlat) * 111_000
+    const w = (b.maxlon - b.minlon) * 111_000 * Math.cos((b.minlat * Math.PI) / 180)
+    if (h * w < 5000) return true
+  }
+  return false
+}
+
+/**
+ * A rough, free stand-in for popularity: places that people bother to document
+ * well (hours, website, cuisine, an encyclopedia entry) tend to be the real,
+ * open, worthwhile ones.
+ */
+export function qualityOf(tags: Record<string, string>): number {
+  let q = 0
+  const chain = !!(tags.brand || tags['brand:wikidata'])
+  // A chain's Wikidata entry is about the brand, not this location.
+  if ((tags.wikidata || tags.wikipedia) && !chain) q += 0.35
+  if (tags.website || tags['contact:website']) q += 0.2
+  if (tags.opening_hours) q += 0.2
+  if (tags.cuisine) q += 0.1
+  if (tags.phone || tags['contact:phone']) q += 0.1
+  if (tags['addr:street']) q += 0.05
+  // Fairest-for-everyone favours a local, sit-down spot over a chain outlet,
+  // a fast-food counter or a patch of grass nearby.
+  if (chain) q -= 0.3
+  if (tags.amenity === 'fast_food' || tags.amenity === 'food_court') q -= 0.35
+  if (tags.leisure === 'park' || tags.leisure === 'garden') q -= 0.35
+  // A name in all lower case is usually a hasty or test entry.
+  if (tags.name && tags.name === tags.name.toLowerCase() && /[a-z]/.test(tags.name)) q -= 0.4
+  return Math.max(-1, Math.min(1, q))
 }
 
 function prettify(value?: string): string | undefined {
@@ -69,25 +130,35 @@ function prettify(value?: string): string | undefined {
     .join(', ')
 }
 
+/** One short line for what a place is: the cuisine for plain restaurants and cafés, otherwise the kind first. */
+export function describe(p: Pick<Place, 'kind' | 'cuisine'>): string {
+  if (p.kind === 'Restaurant' || p.kind === 'Café') return p.cuisine ?? p.kind
+  return p.cuisine ? `${p.kind}, ${p.cuisine}` : p.kind
+}
+
 export function parsePlaces(elements: OverpassElement[], midpoint: LatLng, area: SearchArea): Place[] {
   const places: Place[] = []
-  const seen = new Set<string>()
+  const seen = new Map<string, LatLng[]>()
   for (const el of elements) {
     const tags = el.tags ?? {}
-    const lat = el.lat ?? el.center?.lat
-    const lng = el.lon ?? el.center?.lon
+    const b = el.bounds
+    const lat = el.lat ?? el.center?.lat ?? (b && (b.minlat + b.maxlat) / 2)
+    const lng = el.lon ?? el.center?.lon ?? (b && (b.minlon + b.maxlon) / 2)
     if (lat === undefined || lng === undefined || !tags.name) continue
-    const category = categorize(tags)
-    if (!category) continue
+    const match = categorize(tags)
+    if (!match || skip(tags, el)) continue
+    const { category, kind } = match
     const location = { lat, lng }
     // Ways and relations are matched by any part touching the area; keep only
     // those whose centre is actually inside the shape.
     if (area.kind === 'polygon' && !pointInPolygon(location, area.ring)) continue
     if (area.kind === 'circle' && distanceMeters(location, area.center) > area.radiusM * 1.02) continue
-    // The same business is sometimes mapped twice (a node and a building).
-    const dedupeKey = `${tags.name.toLowerCase()}|${lat.toFixed(3)}|${lng.toFixed(3)}`
-    if (seen.has(dedupeKey)) continue
-    seen.add(dedupeKey)
+    // The same business is sometimes mapped twice (a point and a building):
+    // same name within 150 m counts as one place.
+    const key = tags.name.trim().toLowerCase()
+    const spots = seen.get(key) ?? []
+    if (spots.some((q) => distanceMeters(q, location) < 150)) continue
+    seen.set(key, [...spots, location])
     const street = [tags['addr:housenumber'], tags['addr:street']].filter(Boolean).join(' ')
     places.push({
       id: `${el.type}/${el.id}`,
@@ -96,23 +167,28 @@ export function parsePlaces(elements: OverpassElement[], midpoint: LatLng, area:
       location,
       distanceM: distanceMeters(location, midpoint),
       address: [street, tags['addr:city']].filter(Boolean).join(', ') || undefined,
-      cuisine: prettify(tags.cuisine),
+      cuisine: prettify(tags.cuisine?.split(';').slice(0, 2).join(';')),
+      kind,
       openingHours: tags.opening_hours,
       website: tags.website ?? tags['contact:website'],
       osmUrl: `https://www.openstreetmap.org/${el.type}/${el.id}`,
+      quality: qualityOf(tags),
     })
   }
   return places.sort((a, b) => a.distanceM - b.distanceM)
 }
 
-/** Kept in sync with FILTERS in api/places.ts. */
-const FILTERS: Record<CategoryId, string[]> = {
-  restaurant: ['["amenity"="restaurant"]'],
-  cafe: ['["amenity"="cafe"]'],
+/** Kept in sync with FILTERS in api/places.ts (a test checks). Each filter names its element types. */
+export const FILTERS: Record<CategoryId, string[]> = {
+  restaurant: ['nwr["amenity"~"^(restaurant|fast_food|food_court|pub|biergarten)$"]'],
+  cafe: ['nwr["amenity"~"^(cafe|ice_cream)$"]', 'nwr["shop"~"^(bakery|pastry)$"]'],
   fun: [
-    '["amenity"~"^(cinema|theatre|arts_centre)$"]',
-    '["leisure"~"^(bowling_alley|escape_game|amusement_arcade|miniature_golf)$"]',
-    '["tourism"~"^(museum|gallery)$"]',
+    'nwr["amenity"~"^(cinema|theatre|arts_centre|bar|nightclub|music_venue|karaoke_box|events_venue)$"]',
+    'nwr["leisure"~"^(bowling_alley|escape_game|amusement_arcade|miniature_golf|trampoline_park|water_park|ice_rink)$"]',
+    'nwr["leisure"="sports_centre"]["sport"~"climbing|bowling|billiards|table_tennis|golf"]',
+    'nwr["tourism"~"^(museum|gallery|attraction|aquarium|zoo|theme_park)$"]',
+    // Parks only as shapes, so their size can be checked (see parsePlaces).
+    'wr["leisure"~"^(park|garden)$"]',
   ],
 }
 
@@ -134,9 +210,9 @@ const areaFilter = (area: SearchArea) =>
  */
 export function buildQuery(area: SearchArea, categories: CategoryId[], wide?: SearchArea): string {
   const set = (a: SearchArea) =>
-    [...categories].sort().flatMap((c) => FILTERS[c].map((f) => `nwr${f}["name"]${areaFilter(a)};`)).join('')
-  if (!wide) return `[out:json][timeout:25];(${set(area)});out center tags 400;`
-  return `[out:json][timeout:25];(${set(area)})->.a;.a out center tags 400;(${set(wide)})->.b;(.b; - .a;);out center tags 300;`
+    [...categories].sort().flatMap((c) => FILTERS[c].map((f) => `${f}["name"]${areaFilter(a)};`)).join('')
+  if (!wide) return `[out:json][timeout:25];(${set(area)});out tags bb 2000;`
+  return `[out:json][timeout:25];(${set(area)})->.a;.a out tags bb 2000;(${set(wide)})->.b;(.b; - .a;);out tags bb 1000;`
 }
 
 /** Asks every public server at once and returns the first proper answer. */

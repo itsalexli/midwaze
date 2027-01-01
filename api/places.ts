@@ -17,13 +17,17 @@ const ENDPOINTS = [
 ]
 const UA = 'Midwaze/1.0 (meet-in-the-middle web app; https://midwaze.com)'
 
-const FILTERS: Record<string, string[]> = {
-  restaurant: ['["amenity"="restaurant"]'],
-  cafe: ['["amenity"="cafe"]'],
+/** Same as FILTERS in src/lib/places.ts (a test checks). */
+export const FILTERS: Record<string, string[]> = {
+  restaurant: ['nwr["amenity"~"^(restaurant|fast_food|food_court|pub|biergarten)$"]'],
+  cafe: ['nwr["amenity"~"^(cafe|ice_cream)$"]', 'nwr["shop"~"^(bakery|pastry)$"]'],
   fun: [
-    '["amenity"~"^(cinema|theatre|arts_centre)$"]',
-    '["leisure"~"^(bowling_alley|escape_game|amusement_arcade|miniature_golf)$"]',
-    '["tourism"~"^(museum|gallery)$"]',
+    'nwr["amenity"~"^(cinema|theatre|arts_centre|bar|nightclub|music_venue|karaoke_box|events_venue)$"]',
+    'nwr["leisure"~"^(bowling_alley|escape_game|amusement_arcade|miniature_golf|trampoline_park|water_park|ice_rink)$"]',
+    'nwr["leisure"="sports_centre"]["sport"~"climbing|bowling|billiards|table_tennis|golf"]',
+    'nwr["tourism"~"^(museum|gallery|attraction|aquarium|zoo|theme_park)$"]',
+    // Parks only as shapes, so their size can be checked (see parsePlaces).
+    'wr["leisure"~"^(park|garden)$"]',
   ],
 }
 
@@ -59,9 +63,9 @@ const where = (area: Area) =>
 
 /** Same query as buildQuery in src/lib/places.ts. */
 function buildQuery(area: Area, categories: string[], wide?: Area): string {
-  const set = (a: Area) => [...categories].sort().flatMap((c) => FILTERS[c].map((f) => `nwr${f}["name"]${where(a)};`)).join('')
-  if (!wide) return `[out:json][timeout:25];(${set(area)});out center tags 400;`
-  return `[out:json][timeout:25];(${set(area)})->.a;.a out center tags 400;(${set(wide)})->.b;(.b; - .a;);out center tags 300;`
+  const set = (a: Area) => [...categories].sort().flatMap((c) => FILTERS[c].map((f) => `${f}["name"]${where(a)};`)).join('')
+  if (!wide) return `[out:json][timeout:25];(${set(area)});out tags bb 2000;`
+  return `[out:json][timeout:25];(${set(area)})->.a;.a out tags bb 2000;(${set(wide)})->.b;(.b; - .a;);out tags bb 1000;`
 }
 
 /**
