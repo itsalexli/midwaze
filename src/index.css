@@ -304,7 +304,7 @@ select { padding: 0.55rem 0; cursor: pointer; appearance: none; background: no-r
 }
 
 /* Title on the left, room code in the top right corner. Copies on tap. */
-.title-row { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; padding: 1.5rem 1.5rem 0; }
+.title-row { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: 1.5rem 1.5rem 0; }
 .title-row .session-title {
   padding: 0;
   min-width: 0;
@@ -317,7 +317,7 @@ select { padding: 0.55rem 0; cursor: pointer; appearance: none; background: no-r
   overflow-wrap: anywhere;
 }
 .title-row .session-title.long { font-size: clamp(1.5rem, 2.6vw, 1.9rem); line-height: 1.05; }
-.room { flex: none; display: grid; justify-items: end; text-align: right; margin-top: -0.2rem; }
+.room { flex: none; display: grid; justify-items: end; text-align: right; }
 .room-label { margin: 0; font-size: 0.78rem; color: var(--mid); }
 .room-code {
   padding: 0;
