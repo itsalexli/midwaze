@@ -34,12 +34,12 @@ function Fit() {
 }
 
 /**
- * Plays once when the strip scrolls into view: friends' pins drop in, their
- * lines draw toward the middle, then Midway pops in. Skipped when the visitor
+ * Plays once when the strip scrolls into view: lines draw from the friends'
+ * pins toward the middle, then Midway pops in. Skipped when the visitor
  * prefers reduced motion.
  */
 /** When the landing page's top-to-bottom load-in has brought this strip on screen. */
-const ENTER_DONE_MS = 1250
+const ENTER_DONE_MS = 950
 
 function useRevealOnce() {
   const ref = useRef<HTMLDivElement>(null)
