@@ -4,7 +4,27 @@
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
   "functions": {
-    "api/places.ts": { "maxDuration": 60 }
+    "api/places.ts": {
+      "maxDuration": 60
+    }
   },
-  "rewrites": [{ "source": "/((?!api/).*)", "destination": "/index.html" }]
+  "rewrites": [
+    {
+      "source": "/((?!api/).*)",
+      "destination": "/index.html"
+    }
+  ],
+  "redirects": [
+    {
+      "source": "/:path*",
+      "has": [
+        {
+          "type": "host",
+          "value": "www.midwaze.com"
+        }
+      ],
+      "destination": "https://midwaze.com/:path*",
+      "permanent": true
+    }
+  ]
 }

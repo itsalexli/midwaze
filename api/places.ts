@@ -15,7 +15,7 @@ const ENDPOINTS = [
   'https://overpass.private.coffee/api/interpreter',
   'https://overpass.kumi.systems/api/interpreter',
 ]
-const UA = 'Midwaze/1.0 (meet-in-the-middle web app; https://midway-gold.vercel.app)'
+const UA = 'Midwaze/1.0 (meet-in-the-middle web app; https://midwaze.com)'
 
 const FILTERS: Record<string, string[]> = {
   restaurant: ['["amenity"="restaurant"]'],

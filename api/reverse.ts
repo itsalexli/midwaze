@@ -3,7 +3,7 @@
  * Turns "Use my location" coordinates into an address, through Photon.
  */
 const PHOTON = 'https://photon.komoot.io/reverse'
-const UA = 'Midwaze/1.0 (meet-in-the-middle web app; https://midway-gold.vercel.app)'
+const UA = 'Midwaze/1.0 (meet-in-the-middle web app; https://midwaze.com)'
 
 export async function GET(request: Request): Promise<Response> {
   const url = new URL(request.url)

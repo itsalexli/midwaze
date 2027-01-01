@@ -111,7 +111,7 @@ Or from this folder with the CLI (already linked to the `midway` project):
 npx vercel@latest deploy --prod
 ```
 
-Live at https://midway-gold.vercel.app.
+Live at https://midwaze.com (also https://midway-gold.vercel.app).
 
 ## Free-service limits to know about
 
