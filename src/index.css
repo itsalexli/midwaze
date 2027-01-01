@@ -556,12 +556,16 @@ select { padding: 0.55rem 0; cursor: pointer; appearance: none; background: no-r
   font-family: var(--font);
 }
 .leaflet-container { font-family: var(--font); }
-.leaflet-popup-content-wrapper { border-radius: 0; box-shadow: none; border: 1px solid var(--rule); }
-.leaflet-popup-tip { box-shadow: none; border: 1px solid var(--rule); }
-.leaflet-popup-content { margin: 0.9rem 1rem; font-size: 0.88rem; line-height: 1.45; }
-.leaflet-popup-content strong { font-weight: 400; font-size: 1.05rem; letter-spacing: -0.03em; }
-.leaflet-popup-content a { color: var(--ink); text-underline-offset: 3px; }
-.leaflet-popup-content a:hover { color: var(--red); }
+/* Popups: prefixed with .map so they win over leaflet.css, which loads later. */
+.map .leaflet-popup-content-wrapper { border-radius: 0; box-shadow: none; border: 1px solid var(--ink); color: var(--ink); }
+.map .leaflet-popup-tip { box-shadow: none; border: 1px solid var(--ink); }
+.map .leaflet-popup-content { margin: 0.9rem 2.2rem 0.9rem 1rem; font-size: 0.88rem; line-height: 1.45; }
+.map .leaflet-popup-content strong { font-weight: 400; font-size: 1.05rem; letter-spacing: -0.03em; }
+.map .leaflet-popup-content a { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--rule); }
+.map .leaflet-popup-content a:hover { color: var(--red-dark); text-decoration-color: currentColor; }
+.map .leaflet-container a.leaflet-popup-close-button,
+.map a.leaflet-popup-close-button { color: var(--ink); top: 4px; right: 4px; width: 28px; height: 28px; font: 300 20px/28px var(--font); }
+.map a.leaflet-popup-close-button:hover { color: var(--red-dark); }
 .map .leaflet-control-attribution,
 .map .leaflet-control-attribution.leaflet-control {
   font-size: 0.6rem;
@@ -690,7 +694,7 @@ select { padding: 0.55rem 0; cursor: pointer; appearance: none; background: no-r
   .area-row { flex-wrap: wrap; }
   .person { padding: 0.65rem 0; }
 
-  .leaflet-popup-content { margin: 0.8rem 0.9rem; }
+  .map .leaflet-popup-content { margin: 0.8rem 2.2rem 0.8rem 0.9rem; }
   .popup-links a { display: inline-block; padding: 0.35rem 0; }
 
   /* Landing */
