@@ -3,6 +3,8 @@ import { useEffect, useRef, useState } from 'react'
 /** The room code, big enough to read out, with the short link under it. Both copy on tap. */
 export function RoomCode({ code }: { code: string }) {
   const [copied, setCopied] = useState<'code' | 'link' | null>(null)
+  // Text swaps animate only after the first copy, not when the page loads.
+  const [used, setUsed] = useState(false)
   const timer = useRef<number | undefined>(undefined)
   useEffect(() => () => window.clearTimeout(timer.current), [])
 
@@ -15,6 +17,7 @@ export function RoomCode({ code }: { code: string }) {
       window.prompt('Copy this:', text)
       return
     }
+    setUsed(true)
     setCopied(what)
     window.clearTimeout(timer.current)
     timer.current = window.setTimeout(() => setCopied(null), 1800)
@@ -22,15 +25,14 @@ export function RoomCode({ code }: { code: string }) {
 
   return (
     <section className="room" aria-label="Room code">
-      <p className="room-label">Room code</p>
+      <p key={copied === 'code' ? 'done' : 'idle'} className={used ? 'room-label swap' : 'room-label'}>
+        {copied === 'code' ? 'Copied' : 'Room code'}
+      </p>
       <button className="room-code" onClick={() => copy('code')} title="Copy room code">
         {code}
-        <span key={copied === 'code' ? 'done' : 'idle'} className="room-code-hint swap">
-          {copied === 'code' ? 'Copied' : 'Copy'}
-        </span>
       </button>
       <button className="room-link" onClick={() => copy('link')} title="Copy link">
-        <span key={copied === 'link' ? 'done' : 'idle'} className="swap">
+        <span key={copied === 'link' ? 'done' : 'idle'} className={used ? 'swap' : undefined}>
           {copied === 'link' ? 'Link copied' : link}
         </span>
       </button>

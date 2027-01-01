@@ -255,8 +255,10 @@ export function SessionView({ sessionId, onHome }: Props) {
           </button>
           <InviteButton code={session?.code} title={session?.title || 'Meet in the middle'} />
         </header>
-        <h1 className="session-title">{session?.title || 'Meet in the middle'}</h1>
-        {session?.code && <RoomCode code={session.code} />}
+        <div className="title-row">
+          <h1 className="session-title">{session?.title || 'Meet in the middle'}</h1>
+          {session?.code && <RoomCode code={session.code} />}
+        </div>
         {store.mode === 'local' && (
           <p className="demo-note">
             Demo mode: no Supabase keys are set, so this meetup lives in this browser only. See the README to turn on shared links.
