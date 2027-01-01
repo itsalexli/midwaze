@@ -9,7 +9,7 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, { error: E
   }
 
   componentDidCatch(error: Error) {
-    console.error('Midway crashed:', error)
+    console.error('Midwaze crashed:', error)
   }
 
   render() {
@@ -17,7 +17,6 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, { error: E
     return (
       <div className="center-screen">
         <div className="card narrow">
-          <p className="eyebrow">Error</p>
           <h1>Something went wrong.</h1>
           <p className="muted">Your meetup is saved. Reload the page to pick up where you left off.</p>
           <button className="btn-primary" onClick={() => window.location.reload()}>

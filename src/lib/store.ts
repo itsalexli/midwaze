@@ -12,7 +12,14 @@ export interface Participant {
 export interface Session {
   id: string
   title: string | null
+  /** 4-digit room code; null for meetups made before codes existed. */
+  code?: string | null
   participants: Participant[]
+}
+
+export interface CreatedSession {
+  id: string
+  code: string | null
 }
 
 export interface NewParticipant {
@@ -25,7 +32,9 @@ export interface NewParticipant {
 /** Everything the UI needs from storage. Supabase in production; the browser when no keys are set. */
 export interface SessionStore {
   readonly mode: 'supabase' | 'local'
-  createSession(title: string | null): Promise<string>
+  createSession(title: string): Promise<CreatedSession>
+  /** The session id for a room code, or null if no meetup has it. */
+  resolveCode(code: string): Promise<string | null>
   getSession(id: string): Promise<Session | null>
   addParticipant(sessionId: string, p: NewParticipant): Promise<Participant>
   removeParticipant(sessionId: string, participantId: string): Promise<void>
@@ -34,6 +43,13 @@ export interface SessionStore {
 }
 
 export const MAX_PARTICIPANTS = 20
+export const CODE_PATTERN = /^\d{4}$/
+
+/** Turns database errors into sentences people can act on. */
+function friendly(message: string): Error {
+  if (/too many requests/i.test(message)) return new Error('Slow down a little. Try again in a few minutes.')
+  return new Error(message)
+}
 
 // ---------------------------------------------------------------- Supabase
 
@@ -53,10 +69,22 @@ class SupabaseStore implements SessionStore {
     this.client = createClient(url, anonKey, { auth: { persistSession: false } })
   }
 
-  async createSession(title: string | null) {
-    const { data, error } = await this.client.rpc('create_session', { p_title: title })
-    if (error) throw new Error(error.message)
-    return data as string
+  async createSession(title: string) {
+    const { data, error } = await this.client.rpc('create_meetup', { p_title: title })
+    if (!error) return data as CreatedSession
+    // Database not migrated yet (supabase/migrations/002): fall back to the old function.
+    if (error.code === 'PGRST202') {
+      const old = await this.client.rpc('create_session', { p_title: title })
+      if (old.error) throw friendly(old.error.message)
+      return { id: old.data as string, code: null }
+    }
+    throw friendly(error.message)
+  }
+
+  async resolveCode(code: string) {
+    const { data, error } = await this.client.rpc('resolve_code', { p_code: code })
+    if (error) throw friendly(error.message)
+    return (data as string | null) ?? null
   }
 
   async getSession(id: string) {
@@ -73,7 +101,7 @@ class SupabaseStore implements SessionStore {
       p_lat: p.lat,
       p_lng: p.lng,
     })
-    if (error) throw new Error(error.message)
+    if (error) throw friendly(error.message)
     await this.ping(sessionId)
     return data as Participant
   }
@@ -144,10 +172,18 @@ class LocalStore implements SessionStore {
     localStorage.setItem(this.key(s.id), JSON.stringify(s))
   }
 
-  async createSession(title: string | null) {
+  async createSession(title: string) {
     const id = crypto.randomUUID()
-    this.write({ id, title, participants: [] })
-    return id
+    let code = ''
+    do code = String(Math.floor(Math.random() * 10_000)).padStart(4, '0')
+    while (localStorage.getItem(`midway:code:${code}`))
+    localStorage.setItem(`midway:code:${code}`, id)
+    this.write({ id, title, code, participants: [] })
+    return { id, code }
+  }
+
+  async resolveCode(code: string) {
+    return localStorage.getItem(`midway:code:${code}`)
   }
 
   async getSession(id: string) {

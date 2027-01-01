@@ -1,112 +1,208 @@
-import { useRef, useState } from 'react'
-import { store } from '../lib/store'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { CODE_PATTERN, store, type CreatedSession } from '../lib/store'
 
-export function Landing({ onCreated }: { onCreated: (id: string) => void }) {
+type Mode = 'closed' | 'name' | 'code'
+
+interface Props {
+  onCreated: (created: CreatedSession) => void
+  onJoined: (code: string, id: string) => void
+  /** Shown above the headline, e.g. when a room code didn't match anything. */
+  notice?: string | null
+}
+
+export function Landing({ onCreated, onJoined, notice }: Props) {
+  // The form starts as one button. It opens into a name field, or a code field.
+  const [mode, setMode] = useState<Mode>('closed')
   const [title, setTitle] = useState('')
+  const [code, setCode] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  // The form starts as a single button and slides open into a name field.
-  const [open, setOpen] = useState(false)
+  const [shaking, setShaking] = useState(false)
+  // Label swaps only animate once someone has touched the form, not on page load.
+  const [touched, setTouched] = useState(false)
   const inputRef = useRef<HTMLInputElement>(null)
-  const phone = typeof window !== 'undefined' && window.innerWidth < 640
+  const labelRef = useRef<HTMLSpanElement>(null)
+  const [labelWidth, setLabelWidth] = useState<number | null>(null)
 
-  const openField = () => {
-    setOpen(true)
-    // Focus after the field has started to grow, so the caret lands inside it.
-    window.setTimeout(() => inputRef.current?.focus(), 60)
+  const label = busy
+    ? mode === 'code'
+      ? 'Joining'
+      : 'Starting'
+    : mode === 'code'
+      ? 'Join'
+      : mode === 'name' && title.trim()
+        ? 'Search'
+        : 'Start a meetup'
+
+  // The button eases between label widths instead of jumping.
+  useLayoutEffect(() => {
+    if (labelRef.current) setLabelWidth(labelRef.current.offsetWidth)
+  }, [label])
+
+  const buttonRef = useRef<HTMLButtonElement>(null)
+  // Focus the field as soon as it exists, so nothing typed goes to the button.
+  useEffect(() => {
+    if (mode !== 'closed') inputRef.current?.focus()
+  }, [mode])
+
+  const openAs = (next: Mode) => {
+    setTouched(true)
+    setMode(next)
+    setError(null)
   }
 
-  const start = async (e: React.FormEvent) => {
-    e.preventDefault()
-    if (!open) {
-      openField()
-      return
-    }
+  const close = () => {
+    setError(null)
+    setMode('closed')
+    buttonRef.current?.focus()
+  }
+
+  const reject = (message: string) => {
+    setError(message)
+    setShaking(true)
+    inputRef.current?.focus()
+    // A wrong code is selected, so typing again replaces it.
+    if (mode === 'code') inputRef.current?.select()
+  }
+
+  const join = async (value: string) => {
+    if (!CODE_PATTERN.test(value)) return reject('Enter all 4 digits of the room code.')
     setBusy(true)
     setError(null)
     try {
-      onCreated(await store.createSession(title.trim() || null))
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not start a meetup.')
+      const id = await store.resolveCode(value)
+      if (id) return onJoined(value, id)
       setBusy(false)
+      reject(`No meetup has the code ${value}. Check it with whoever sent it.`)
+    } catch (err) {
+      setBusy(false)
+      reject(err instanceof Error ? err.message : 'Could not look up that code.')
     }
+  }
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (busy) return
+    if (mode === 'closed') return openAs('name')
+    if (mode === 'code') return join(code)
+    const name = title.trim()
+    if (!name) return reject('Give it a name first, like Friday dinner.')
+    setBusy(true)
+    setError(null)
+    try {
+      onCreated(await store.createSession(name))
+    } catch (err) {
+      setBusy(false)
+      reject(err instanceof Error ? err.message : 'Could not start a meetup.')
+    }
+  }
+
+  const value = mode === 'code' ? code : title
+  const collapseIfEmpty = (e: React.FocusEvent<HTMLInputElement>) => {
+    const next = e.relatedTarget as Node | null
+    if (!value && !error && !e.currentTarget.form?.parentElement?.contains(next)) setMode('closed')
   }
 
   return (
     <div className="landing">
-      <section className="hero dark">
+      <section className="hero">
         <header className="topbar">
-          <span className="logo">Midway.</span>
+          <span className="logo">Midwaze</span>
         </header>
 
         <div className="hero-main">
+          {notice && (
+            <p className="notice" role="alert">
+              {notice}
+            </p>
+          )}
           <h1 className="headline">
-            Closer to everyone at once.
+            <span className="headline-line">
+              Closer to <em>everyone</em>
+            </span>
+            <span className="headline-line">at once.</span>
           </h1>
+          <p className="lede">
+            Midwaze finds the fairest spot between everyone’s addresses and shows the restaurants, cafés and things to do
+            around it.
+          </p>
 
-          <form onSubmit={start} className={`start-form ${open ? 'open' : ''}`} id="start">
-            <div className="start-field">
-              <input
-                ref={inputRef}
-                type="text"
-                placeholder={phone ? 'Name it (optional)' : 'Name it (optional), e.g. Friday dinner'}
-                maxLength={80}
-                value={title}
-                onChange={(e) => setTitle(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Escape' && !title) setOpen(false)
-                }}
-                onBlur={(e) => {
-                  // Fold back into the button if they click away without typing.
-                  if (!title && !e.currentTarget.form?.contains(e.relatedTarget as Node | null)) setOpen(false)
-                }}
-                aria-label="Meetup name"
-                tabIndex={open ? 0 : -1}
-              />
-            </div>
-            <button className="btn-start" disabled={busy}>
-              {busy ? 'Starting…' : title.trim() ? 'Search →' : 'Start a meetup →'}
+          <div className="start">
+            <form onSubmit={submit} className={`start-form ${mode !== 'closed' ? 'open' : ''}`} noValidate>
+              <div
+                className={`start-field ${shaking ? 'shake' : ''} ${error ? 'invalid' : ''}`}
+                onAnimationEnd={(e) => e.animationName === 'shake' && setShaking(false)}
+              >
+                {mode !== 'closed' && (
+                  <input
+                    key={mode}
+                    ref={inputRef}
+                    className={mode === 'code' ? 'code-input' : undefined}
+                    type="text"
+                    value={value}
+                    placeholder={mode === 'code' ? '4-digit code' : 'Name it, like Friday dinner'}
+                    maxLength={mode === 'code' ? 4 : 80}
+                    inputMode={mode === 'code' ? 'numeric' : 'text'}
+                    autoComplete="off"
+                    enterKeyHint="go"
+                    aria-label={mode === 'code' ? 'Room code' : 'Meetup name'}
+                    aria-invalid={!!error}
+                    aria-describedby={error ? 'start-error' : undefined}
+                    onChange={(e) => {
+                      setError(null)
+                      if (mode === 'code') {
+                        const digits = e.target.value.replace(/\D/g, '').slice(0, 4)
+                        setCode(digits)
+                        if (digits.length === 4) void join(digits)
+                      } else {
+                        setTitle(e.target.value)
+                      }
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Escape') close()
+                    }}
+                    onBlur={collapseIfEmpty}
+                  />
+                )}
+              </div>
+              <button
+                ref={buttonRef}
+                className="btn-start"
+                disabled={busy}
+                style={labelWidth ? ({ '--label-w': `${labelWidth}px` } as React.CSSProperties) : undefined}
+              >
+                <span key={label} ref={labelRef} className={touched ? 'swap' : undefined}>
+                  {label}
+                </span>
+              </button>
+            </form>
+            <p id="start-error" className="start-error" role="alert">
+              {error}
+            </p>
+            <button
+              type="button"
+              className="link-subtle"
+              onClick={() => {
+                setCode('')
+                openAs(mode === 'code' ? 'name' : 'code')
+              }}
+            >
+              <span key={mode === 'code' ? 'new' : 'code'} className={touched ? 'swap' : undefined}>
+                {mode === 'code' ? 'Start a new meetup instead' : 'Have a room code?'}
+              </span>
             </button>
-          </form>
-          {error && <p className="form-error">{error}</p>}
-        </div>
-
-        <div className="hero-foot">
-          <p>
-            Finding the fairest
-            <br />
-            spot between friends
-          </p>
-          <p className="right">
-            Restaurants
-            <br />
-            Cafés
-            <br />
-            Things to do
-          </p>
+          </div>
         </div>
       </section>
 
       <section className="how" id="how">
-        <h2 className="section-mega">How it works</h2>
-        <ol className="how-list">
-          <li>
-            <span className="how-n">01</span>
-            <span className="how-t">Start a meetup and add your address</span>
-          </li>
-          <li>
-            <span className="how-n">02</span>
-            <span className="how-t">Send the link so friends add theirs</span>
-          </li>
-          <li>
-            <span className="how-n">03</span>
-            <span className="how-t">We connect the dots and find the fairest middle</span>
-          </li>
-          <li>
-            <span className="how-n">04</span>
-            <span className="how-t">Pick a restaurant, café or thing to do right there</span>
-          </li>
-        </ol>
+        <h2 className="section-title">How it works</h2>
+        <ul className="how-list">
+          <li>Start a meetup and add your address.</li>
+          <li>Send friends the link, or the 4-digit room code.</li>
+          <li>Midwaze finds the point that’s fairest for everyone.</li>
+          <li>Pick a restaurant, café or thing to do near it.</li>
+        </ul>
       </section>
     </div>
   )

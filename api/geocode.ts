@@ -4,7 +4,7 @@
  * browser requests from localhost, so the live site has to ask through here.
  */
 const PHOTON = 'https://photon.komoot.io/api/'
-const UA = 'Midway/1.0 (meet-in-the-middle web app; https://midway-gold.vercel.app)'
+const UA = 'Midwaze/1.0 (meet-in-the-middle web app; https://midway-gold.vercel.app)'
 
 export async function GET(request: Request): Promise<Response> {
   const url = new URL(request.url)

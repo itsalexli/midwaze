@@ -94,7 +94,7 @@ export function PlacesPanel(props: Props) {
         <>
         {props.slow && (
           <p className="slow-note" role="status">
-            Still looking. The free map servers are slow right now, hang tight.
+            Still looking, the free map servers are slow right now.
           </p>
         )}
         <ul className="place-list" aria-busy="true">
@@ -113,7 +113,7 @@ export function PlacesPanel(props: Props) {
       ) : places.length === 0 ? (
         <p className="empty">Nothing found here. Try more kinds of places, or search a wider circle.</p>
       ) : (
-        <ul className="place-list">
+        <ul className="place-list reveal">
           {places.slice(0, SHOW).map((p) => {
             const cat = CATEGORIES.find((c) => c.id === p.category)!
             return (
@@ -128,7 +128,7 @@ export function PlacesPanel(props: Props) {
                     <span className="place-name">{p.name}</span>
                     <span className="place-meta">
                       {p.cuisine ?? cat.one}
-                      {p.address ? ` · ${p.address}` : ''}
+                      {p.address ? `, ${p.address}` : ''}
                     </span>
                   </span>
                   <span className="place-dist">{formatDistance(p.distanceM)}</span>

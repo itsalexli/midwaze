@@ -106,6 +106,7 @@ export function AddressInput({ value, onChange, near, placeholder }: Props) {
           spellCheck={false}
           enterKeyHint="search"
           placeholder={placeholder ?? 'Start typing an address'}
+          aria-label="Address"
           value={text}
           onChange={(e) => {
             setText(e.target.value)
@@ -145,7 +146,7 @@ export function AddressInput({ value, onChange, near, placeholder }: Props) {
           ))}
           {!loading && results.length === 0 && !error && <li className="s-empty">No matches yet. Keep typing.</li>}
           {error && <li className="s-empty s-error">{error}</li>}
-          <li className="s-credit">Search by Photon · © OpenStreetMap</li>
+          <li className="s-credit">Search by Photon, © OpenStreetMap</li>
         </ul>
       )}
     </div>

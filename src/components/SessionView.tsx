@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AddPersonForm } from './AddPersonForm'
+import { InviteButton } from './InviteButton'
 import { MeetMap } from './MeetMap'
 import { PlacesPanel } from './PlacesPanel'
 import { distanceMeters, formatDistance, planMeeting, type SearchArea } from '../lib/geo'
@@ -43,7 +44,6 @@ export function SessionView({ sessionId, onHome }: Props) {
   const [placesSlow, setPlacesSlow] = useState(false)
   const [retry, setRetry] = useState(0)
   const [selectedPlaceId, setSelectedPlaceId] = useState<string | null>(null)
-  const [copied, setCopied] = useState(false)
   const [tab, setTab] = useState<'people' | 'places'>('people')
   const [searchedArea, setSearchedArea] = useState<SearchArea | null>(null)
   const [mapExpanded, setMapExpanded] = useState(false)
@@ -190,22 +190,6 @@ export function SessionView({ sessionId, onHome }: Props) {
     await refresh()
   }
 
-  const share = async () => {
-    const url = window.location.href
-    const title = session?.title ?? 'Meet in the middle'
-    if (navigator.share && window.matchMedia('(pointer: coarse)').matches) {
-      try {
-        await navigator.share({ title, text: 'Add your address so we can find the middle:', url })
-        return
-      } catch {
-        /* fall through to copying */
-      }
-    }
-    await navigator.clipboard.writeText(url)
-    setCopied(true)
-    window.setTimeout(() => setCopied(false), 2000)
-  }
-
   const toggleCategory = (id: CategoryId) =>
     setCategories((cs) => (cs.includes(id) ? cs.filter((c) => c !== id) : [...cs, id]))
 
@@ -220,6 +204,21 @@ export function SessionView({ sessionId, onHome }: Props) {
       mapRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' })
     }
   }
+
+  // The browser tab shows which meetup this is.
+  const meetupTitle = session?.title
+  useEffect(() => {
+    document.title = meetupTitle ? `${meetupTitle} | Midwaze` : 'Midwaze'
+    return () => {
+      document.title = 'Midwaze: closer to everyone at once'
+    }
+  }, [meetupTitle])
+
+  // Old ?s=<id> links: once we know the room code, show the short /1234 address instead.
+  const roomCode = session?.code
+  useEffect(() => {
+    if (roomCode && /[?&]s=/.test(window.location.search)) window.history.replaceState(null, '', `/${roomCode}`)
+  }, [roomCode])
 
   if (loadState === 'loading') {
     return <div className="center-screen"><span className="spinner big" /></div>
@@ -251,27 +250,29 @@ export function SessionView({ sessionId, onHome }: Props) {
     <div className="app">
       <aside className="sidebar">
         <header className="side-header">
-          <button className="brand" onClick={onHome} aria-label="Midway home">
-            Midway.
+          <button className="brand" onClick={onHome} aria-label="Midwaze home">
+            Midwaze
           </button>
-          <button className="btn-share" onClick={share}>
-            {copied ? 'Link copied ✓' : 'Invite friends ↗'}
-          </button>
+          <InviteButton code={session?.code} title={session?.title || 'Meet in the middle'} />
         </header>
-        <p className="eyebrow side-eyebrow">Meetup</p>
         <h1 className="session-title">{session?.title || 'Meet in the middle'}</h1>
+        {session?.code && (
+          <p className="session-code">
+            Room <span>{session.code}</span>
+          </p>
+        )}
         {store.mode === 'local' && (
           <p className="demo-note">
             Demo mode: no Supabase keys are set, so this meetup lives in this browser only. See the README to turn on shared links.
           </p>
         )}
 
-        <nav className="tabs" aria-label="Panels" ref={tabsRef}>
-          <button className={tab === 'people' ? 'on' : ''} onClick={() => setTab('people')}>
-            People <span className="count">{people.length}</span>
+        <nav className="tabs" aria-label="Panels" role="tablist" ref={tabsRef}>
+          <button role="tab" aria-selected={tab === 'people'} className={tab === 'people' ? 'on' : ''} onClick={() => setTab('people')}>
+            People <span key={people.length} className="count pop">{people.length}</span>
           </button>
-          <button className={tab === 'places' ? 'on' : ''} onClick={() => setTab('places')} disabled={people.length < 2}>
-            Places {people.length >= 2 && !placesLoading && <span className="count">{places.length}</span>}
+          <button role="tab" aria-selected={tab === 'places'} className={tab === 'places' ? 'on' : ''} onClick={() => setTab('places')} disabled={people.length < 2}>
+            Places {people.length >= 2 && !placesLoading && <span key={places.length} className="count pop">{places.length}</span>}
           </button>
         </nav>
 
@@ -282,7 +283,7 @@ export function SessionView({ sessionId, onHome }: Props) {
                 <h2>Who's coming</h2>
               </div>
               {people.length === 0 && (
-                <p className="empty">Nobody yet. Add your address, then invite friends to add theirs.</p>
+                <p className="empty">Nobody has added an address yet. Add yours, then invite friends to add theirs.</p>
               )}
               <ul className="people">
                 {people.map((p, i) => (
@@ -337,7 +338,7 @@ export function SessionView({ sessionId, onHome }: Props) {
                   {spread > 200 ? `, and the closest ${formatDistance(Math.min(...plan.distances))}` : ''}.
                 </p>
                 <button className="btn-primary wide" onClick={() => setTab('places')}>
-                  See places in the middle →
+                  See places in the middle
                 </button>
               </section>
             )}
@@ -383,7 +384,7 @@ export function SessionView({ sessionId, onHome }: Props) {
             onClick={() => setMapExpanded((v) => !v)}
             aria-label={mapExpanded ? 'Close full-screen map' : 'Open full-screen map'}
           >
-            {mapExpanded ? 'Close ✕' : 'Full map ⤢'}
+            {mapExpanded ? 'Close' : 'Full map'}
           </button>
         )}
         {people.length < 2 && !mapExpanded && (

@@ -200,6 +200,6 @@ export function planMeeting(points: LatLng[], nearbyRadiusM?: number): MeetingPl
 
 export function formatDistance(m: number): string {
   if (m < 1000) return `${Math.round(m / 10) * 10} m`
-  if (m < 10_000) return `${(m / 1000).toFixed(1)} km`
+  if (m < 10_000) return `${(m / 1000).toFixed(1).replace(/\.0$/, '')} km`
   return `${Math.round(m / 1000)} km`
 }

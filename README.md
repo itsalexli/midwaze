@@ -1,6 +1,6 @@
-# Midway
+# Midwaze
 
-Meet in the middle. Everyone adds their address, Midway connects the dots, finds the
+Meet in the middle. Everyone adds their address, Midwaze connects the dots, finds the
 fairest meeting point and lists the restaurants, cafés and things to do in the area
 between you.
 
@@ -160,3 +160,14 @@ run this after `npm install` instead:
 ```bash
 npm install --no-save @rolldown/binding-darwin-x64@$(node -p "require('rolldown/package.json').version") @oxlint/binding-darwin-x64@$(node -p "require('oxlint/package.json').version")
 ```
+
+
+## Room codes and rate limits
+
+After `supabase/schema.sql`, run `supabase/migrations/002_codes_and_limits.sql` in the Supabase SQL Editor (safe to run again). It adds:
+
+- a 4-digit room code per meetup, so meetups live at `/1234`. Meetups with a code expire after 30 days, before their code can be reused;
+- required meetup names;
+- rate limits, counted inside the database: 10 new meetups per person per hour (300 site-wide), 20 code lookups per person per 10 minutes (1,000 site-wide), 60 people added or removed per person per hour.
+
+Until it runs, the app falls back to creating meetups without codes.

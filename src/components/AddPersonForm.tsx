@@ -82,7 +82,7 @@ export function AddPersonForm({ near, disabled, onAdd, defaultName = '' }: Props
       <AddressInput key={resetKey} value={address} onChange={setAddress} near={near} />
       <div className="add-actions">
         <button type="button" className="btn-ghost" onClick={useMyLocation} disabled={locating}>
-          {locating ? 'Locating…' : '◎ Use my location'}
+          {locating ? 'Locating…' : 'Use my location'}
         </button>
         <button type="submit" className="btn-primary" disabled={busy || disabled}>
           {busy ? 'Adding…' : 'Add to map'}
