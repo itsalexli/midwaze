@@ -26,7 +26,7 @@ interface Props {
 const RADII = [500, 1000, 2000, 5000]
 const SHOW = 80
 
-/** Extra context under the search picker, or null when the picker already says it all. */
+/** Why the search covers what it does, shown on hover over the search picker. */
 function areaNote(a: SearchArea): string | null {
   if (a.kind === 'polygon') return `Inside the shape connecting everyone (${a.areaKm2 < 1 ? a.areaKm2.toFixed(2) : a.areaKm2.toFixed(1)} km²)`
   switch (a.reason) {
@@ -94,6 +94,7 @@ export function PlacesPanel(props: Props) {
         </label>
         <select
           id="area-select"
+          title={areaNote(area) ?? undefined}
           value={props.nearbyRadius ?? 'auto'}
           onChange={(e) => props.onNearbyRadius(e.target.value === 'auto' ? null : Number(e.target.value))}
         >
@@ -105,21 +106,18 @@ export function PlacesPanel(props: Props) {
           ))}
         </select>
       </div>
-      {areaNote(area) && <p className="muted small area-note">{areaNote(area)}</p>}
       <div className="area-row sort-row">
         <label className="muted small" htmlFor="sort-select">
           Sort
         </label>
-        <select id="sort-select" value={sort} onChange={(e) => setSort(e.target.value as SortMode)}>
+        <select
+          id="sort-select"
+          title={sort === 'best' ? 'Distances show the longest trip anyone would make' : 'Distances are from the midway'}
+          value={sort} onChange={(e) => setSort(e.target.value as SortMode)}>
           <option value="best">Fairest for everyone</option>
           <option value="closest">Closest to the midway</option>
         </select>
       </div>
-      <p className="muted small area-note">
-        {sort === 'best'
-          ? 'Distances show the longest trip anyone in the group would make.'
-          : 'Distances are from the midway.'}
-      </p>
 
       {categories.length === 0 ? (
         <p className="empty">Pick a kind of place above.</p>
