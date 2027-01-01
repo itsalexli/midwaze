@@ -71,7 +71,12 @@ export function PlacesPanel(props: Props) {
               key={c.id}
               type="button"
               className={`chip ${on ? 'on' : ''}`}
-              style={{ '--chip': CATEGORY_COLORS[c.id] } as React.CSSProperties}
+              style={
+                {
+                  '--chip': CATEGORY_COLORS[c.id],
+                  '--chip-on': c.id === 'cafe' ? '#fff' : CATEGORY_COLORS[c.id],
+                } as React.CSSProperties
+              }
               aria-pressed={on}
               onClick={() => props.onToggleCategory(c.id)}
             >
