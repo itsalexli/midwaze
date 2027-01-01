@@ -33,6 +33,7 @@ const place = (id: string, lat: number, lng: number, quality = 0): Place => ({
   id,
   name: id,
   category: 'restaurant',
+  kind: 'Restaurant',
   location: { lat, lng },
   distanceM: 0,
   osmUrl: '',
@@ -55,5 +56,13 @@ describe('rankPlaces', () => {
     const bare = place('bare', 43.65, -79.4)
     const known = place('known', 43.65, -79.4025, 1)
     expect(rankPlaces([bare, known], people, 'best')[0].id).toBe('known')
+  })
+})
+
+describe('place filters', () => {
+  it('match between the browser and the server function', async () => {
+    const client = await import('./places')
+    const server = await import('../../api/places')
+    expect(server.FILTERS).toEqual(client.FILTERS)
   })
 })

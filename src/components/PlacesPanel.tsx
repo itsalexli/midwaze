@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { CATEGORIES, type CategoryId, type Place } from '../lib/places'
+import { CATEGORIES, type CategoryId, type Place, describe } from '../lib/places'
 import { formatDistance, type LatLng, type SearchArea } from '../lib/geo'
 import { CATEGORY_COLORS } from '../lib/colors'
 import { isOpenAt } from '../lib/hours'
@@ -143,7 +143,6 @@ export function PlacesPanel(props: Props) {
       ) : (
         <ul className="place-list reveal">
           {ranked.slice(0, SHOW).map((p) => {
-            const cat = CATEGORIES.find((c) => c.id === p.category)!
             const open = isOpenAt(p.openingHours, now)
             return (
               <li key={p.id}>
@@ -157,7 +156,7 @@ export function PlacesPanel(props: Props) {
                     <span className="place-name">{p.name}</span>
                     <span className="place-meta">
                       {open && <span className="open-now">Open now</span>}
-                      {p.cuisine ?? cat.one}
+                      {describe(p)}
                       {p.address ? `, ${p.address}` : ''}
                     </span>
                   </span>
