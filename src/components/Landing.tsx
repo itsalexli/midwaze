@@ -124,7 +124,8 @@ export function Landing({ onCreated, onJoined, notice }: Props) {
             <span className="headline-line">at once.</span>
           </h1>
           <p className="lede">
-            Midwaze finds the midway point that’s fairest for everyone.
+            Midwaze finds the midway between everyone’s addresses and shows the restaurants, cafés and things to do
+            around it.
           </p>
 
           <div className="start">
@@ -201,7 +202,7 @@ export function Landing({ onCreated, onJoined, notice }: Props) {
         <ul className="how-list">
           <li>Start a meetup and add your address.</li>
           <li>Send friends the link, or the 4-digit room code.</li>
-          <li>Midwaze finds the point that’s fairest for everyone.</li>
+          <li>Midwaze finds the midway point that’s fairest for everyone.</li>
           <li>Pick a restaurant, café or thing to do near it.</li>
         </ul>
       </section>
