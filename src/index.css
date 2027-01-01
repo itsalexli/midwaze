@@ -151,8 +151,11 @@ select { padding: 0.55rem 0; cursor: pointer; appearance: none; background: no-r
 .hero-visual.play .pin { animation: pin-drop 0.5s var(--ease) both; }
 .hero-visual.play .leaflet-marker-pane > :nth-child(2) .pin { animation-delay: 0.12s; }
 .hero-visual.play .leaflet-marker-pane > :nth-child(3) .pin { animation-delay: 0.24s; }
-.hero-visual.play .draw-line { animation: line-draw 0.9s cubic-bezier(0.55, 0, 0.3, 1) 0.45s forwards; }
-.hero-visual.play .mid-dot { animation: mid-pop 0.5s var(--ease) 1.3s both; }
+/* Each line draws alongside its own pin: paths and pins share the same order. */
+.hero-visual.play .draw-line { animation: line-draw 0.6s cubic-bezier(0.4, 0, 0.3, 1) forwards; }
+.hero-visual.play .draw-line:nth-child(2) { animation-delay: 0.12s; }
+.hero-visual.play .draw-line:nth-child(3) { animation-delay: 0.24s; }
+.hero-visual.play .mid-dot { animation: mid-pop 0.45s var(--ease) 0.75s both; }
 .hero-visual.play .mid-dot::after {
   content: '';
   position: absolute;
@@ -160,9 +163,9 @@ select { padding: 0.55rem 0; cursor: pointer; appearance: none; background: no-r
   border-radius: 50%;
   border: 2px solid var(--red);
   opacity: 0;
-  animation: mid-ripple 0.9s ease-out 1.45s;
+  animation: mid-ripple 0.9s ease-out 0.88s;
 }
-.hero-visual.play .mid-label { animation: label-in 0.35s var(--ease) 1.6s both; }
+.hero-visual.play .mid-label { animation: label-in 0.35s var(--ease) 0.98s both; }
 @keyframes pin-drop { from { opacity: 0; transform: translateY(-14px); } to { opacity: 1; transform: none; } }
 @keyframes line-draw { to { stroke-dashoffset: 0; } }
 @keyframes mid-pop { 0% { opacity: 0; transform: scale(0); } 70% { opacity: 1; transform: scale(1.2); } 100% { opacity: 1; transform: scale(1); } }
