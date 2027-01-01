@@ -305,7 +305,18 @@ select { padding: 0.55rem 0; cursor: pointer; appearance: none; background: no-r
 
 /* Title on the left, room code in the top right corner. Copies on tap. */
 .title-row { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; padding: 1.5rem 1.5rem 0; }
-.title-row .session-title { padding: 0; min-width: 0; }
+.title-row .session-title {
+  padding: 0;
+  min-width: 0;
+  /* Long names stop at two lines. */
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.title-row .session-title.long { font-size: clamp(1.5rem, 2.6vw, 1.9rem); line-height: 1.05; }
 .room { flex: none; display: grid; justify-items: end; text-align: right; margin-top: -0.2rem; }
 .room-label { margin: 0; font-size: 0.78rem; color: var(--mid); }
 .room-code {
@@ -327,11 +338,11 @@ select { padding: 0.55rem 0; cursor: pointer; appearance: none; background: no-r
   border: 0;
   color: var(--mid);
   font-family: var(--mono);
-  font-size: 0.74rem;
-  max-width: 11rem;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  font-size: 0.78rem;
   white-space: nowrap;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-color: var(--rule-soft);
 }
 .room-link:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
 
@@ -634,6 +645,7 @@ select { padding: 0.55rem 0; cursor: pointer; appearance: none; background: no-r
   .title-row { order: 1; padding: 1.2rem 1.25rem 0; }
   .room-code, .room-link { min-height: 36px; }
   .session-title { font-size: clamp(1.9rem, 9vw, 2.6rem); }
+  .title-row .session-title.long { font-size: clamp(1.4rem, 6.5vw, 1.8rem); }
   .demo-note { order: 2; margin: 0.8rem 1.25rem 0; }
 
   .map-wrap {

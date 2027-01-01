@@ -142,7 +142,7 @@ export function Landing({ onCreated, onJoined, notice }: Props) {
                     type="text"
                     value={value}
                     placeholder={mode === 'code' ? '4-digit code' : 'Name it, like Friday dinner'}
-                    maxLength={mode === 'code' ? 4 : 80}
+                    maxLength={mode === 'code' ? 4 : 40}
                     inputMode={mode === 'code' ? 'numeric' : 'text'}
                     autoComplete="off"
                     enterKeyHint="go"

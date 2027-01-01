@@ -8,7 +8,6 @@ export function RoomCode({ code }: { code: string }) {
   const timer = useRef<number | undefined>(undefined)
   useEffect(() => () => window.clearTimeout(timer.current), [])
 
-  const link = `${window.location.host}/${code}`
   const copy = async (what: 'code' | 'link') => {
     const text = what === 'code' ? code : `${window.location.origin}/${code}`
     try {
@@ -31,9 +30,9 @@ export function RoomCode({ code }: { code: string }) {
       <button className="room-code" onClick={() => copy('code')} title="Copy room code">
         {code}
       </button>
-      <button className="room-link" onClick={() => copy('link')} title="Copy link">
+      <button className="room-link" onClick={() => copy('link')} title={`${window.location.host}/${code}`}>
         <span key={copied === 'link' ? 'done' : 'idle'} className={used ? 'swap' : undefined}>
-          {copied === 'link' ? 'Link copied' : link}
+          {copied === 'link' ? 'Link copied' : 'Copy link'}
         </span>
       </button>
       <span className="sr-only" role="status">

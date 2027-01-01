@@ -256,7 +256,12 @@ export function SessionView({ sessionId, onHome }: Props) {
           <InviteButton code={session?.code} title={session?.title || 'Meet in the middle'} />
         </header>
         <div className="title-row">
-          <h1 className="session-title">{session?.title || 'Meet in the middle'}</h1>
+          <h1
+            className={`session-title ${(session?.title?.length ?? 0) > 22 ? 'long' : ''}`}
+            title={session?.title ?? undefined}
+          >
+            {session?.title || 'Meet in the middle'}
+          </h1>
           {session?.code && <RoomCode code={session.code} />}
         </div>
         {store.mode === 'local' && (
