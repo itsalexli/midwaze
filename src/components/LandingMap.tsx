@@ -113,7 +113,11 @@ export function LandingMap() {
               [f.lat, f.lng],
               [MIDDLE.lat, MIDDLE.lng],
             ]}
-            pathOptions={{ color: COLORS[i], weight: 2.5, opacity: 0.95, interactive: false, className: 'draw-line' }}
+            // className must be a prop: react-leaflet only applies pathOptions as
+            // styles after creation, which never sets the SVG class.
+            className="draw-line"
+            interactive={false}
+            pathOptions={{ color: COLORS[i], weight: 2.5, opacity: 0.95 }}
           />
         ))}
         {FRIENDS.map((f, i) => (

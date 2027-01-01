@@ -108,8 +108,6 @@ select { padding: 0.55rem 0; cursor: pointer; appearance: none; background: no-r
 
 /* ---------- landing: the same flat look as the meetup screen */
 .landing { min-height: 100%; background: var(--paper) var(--grain); --strip-h: clamp(220px, 34vh, 380px); }
-/* Grey at the top of the screen, fading to white exactly where the map strip starts. */
-.landing-top { background: var(--grain), linear-gradient(180deg, #dcdcdc 0, var(--paper) calc(100% - var(--strip-h))); }
 .topbar {
   display: flex;
   align-items: center;
