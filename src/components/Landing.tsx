@@ -105,10 +105,10 @@ export function Landing({ onCreated, onJoined, notice }: Props) {
 
   return (
     <div className="landing">
+      <header className="topbar">
+        <span className="logo">Midwaze</span>
+      </header>
       <section className="hero">
-        <header className="topbar">
-          <span className="logo">Midwaze</span>
-        </header>
 
         <div className="hero-main">
           {notice && (
