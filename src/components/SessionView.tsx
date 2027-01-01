@@ -4,7 +4,7 @@ import { InviteButton } from './InviteButton'
 import { MeetMap } from './MeetMap'
 import { PlacesPanel } from './PlacesPanel'
 import { distanceMeters, formatDistance, planMeeting, type SearchArea } from '../lib/geo'
-import { findPlaces, findPlacesOrWiden, type CategoryId, type Place } from '../lib/places'
+import { CATEGORIES, findPlaces, findPlacesOrWiden, type CategoryId, type Place } from '../lib/places'
 import { me, store, MAX_PARTICIPANTS, type Session } from '../lib/store'
 import { colorFor } from '../lib/colors'
 import type { AddressSuggestion } from '../lib/geocode'
@@ -191,8 +191,14 @@ export function SessionView({ sessionId, onHome }: Props) {
     await refresh()
   }
 
+  // With everything showing, a tap picks just that kind. Tapping the only kind
+  // left shows everything again, so the list is never empty.
   const toggleCategory = (id: CategoryId) =>
-    setCategories((cs) => (cs.includes(id) ? cs.filter((c) => c !== id) : [...cs, id]))
+    setCategories((cs) => {
+      if (cs.length === CATEGORIES.length) return [id]
+      if (cs.length === 1 && cs[0] === id) return CATEGORIES.map((c) => c.id)
+      return cs.includes(id) ? cs.filter((c) => c !== id) : [...cs, id]
+    })
 
   const selectPlace = (id: string | null) => {
     setSelectedPlaceId(id)

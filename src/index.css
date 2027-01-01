@@ -493,10 +493,12 @@ select { padding: 0.55rem 0; cursor: pointer; appearance: none; background: no-r
   gap: 0.45rem;
   transition: background 0.15s, color 0.15s;
 }
-.chip-swatch { width: 9px; height: 9px; background: var(--chip); flex: none; }
+.chip-swatch { width: 9px; height: 9px; flex: none; box-shadow: inset 0 0 0 1.5px var(--chip); }
+.chip:not(.on) { color: var(--mid); border-color: var(--rule-soft); }
 .chip:hover { background: var(--concrete); }
 .chip.on { background: var(--ink); color: #fff; }
-.chip.on .chip-swatch { outline: 1px solid #fff; }
+/* Filled when on; the ink swatch turns white so it doesn't vanish on the dark chip. */
+.chip.on .chip-swatch { background: var(--chip-on, var(--chip)); box-shadow: none; }
 .chip-n { font-size: 0.72rem; opacity: 0.7; }
 .area-row { display: flex; align-items: center; gap: 0.8rem; margin-top: 1.1rem; }
 .area-row label { flex: none; min-width: 2.6rem; }
