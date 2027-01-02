@@ -50,7 +50,6 @@ export function SessionView({ sessionId, onHome }: Props) {
   const phone = usePhoneLayout()
   const scrollRef = useRef<HTMLDivElement>(null)
   const tabsRef = useRef<HTMLElement>(null)
-  const mapRef = useRef<HTMLElement>(null)
 
   useEffect(() => {
     // Braces matter: scrollTo() returns a Promise in newer browsers, and an
@@ -103,7 +102,7 @@ export function SessionView({ sessionId, onHome }: Props) {
   }, [sessionId, refresh])
 
   const people = useMemo(() => session?.participants ?? [], [session])
-  const peopleSpots = useMemo(() => people.map((p) => ({ lat: p.lat, lng: p.lng })), [people])
+  const travelers = useMemo(() => people.map((p, i) => ({ name: p.name, lat: p.lat, lng: p.lng, color: colorFor(i) })), [people])
   const plan = useMemo(
     () => (people.length ? planMeeting(people.map((p) => ({ lat: p.lat, lng: p.lng })), nearbyRadius ?? undefined) : null),
     [people, nearbyRadius],
@@ -204,13 +203,10 @@ export function SessionView({ sessionId, onHome }: Props) {
     setSelectedPlaceId(id)
   }
 
-  // Picking from the list on a phone: bring the map into view to show it.
-  const selectPlaceFromList = (id: string) => {
-    setSelectedPlaceId(id)
-    if (phone && mapRef.current && mapRef.current.getBoundingClientRect().bottom < 120) {
-      mapRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' })
-    }
-  }
+  // Picking from the list opens everyone's trips right there, so the page
+  // stays put; tapping the open place again closes it.
+  const selectPlaceFromList = (id: string) => setSelectedPlaceId((cur) => (cur === id ? null : id))
+  const closePlace = (id: string) => setSelectedPlaceId((cur) => (cur === id ? null : cur))
 
   // The browser tab shows which meetup this is.
   const meetupTitle = session?.title
@@ -353,7 +349,7 @@ export function SessionView({ sessionId, onHome }: Props) {
                 nearbyRadius={nearbyRadius}
                 onNearbyRadius={setNearbyRadius}
                 places={places}
-                people={peopleSpots}
+                people={travelers}
                 loading={placesLoading}
                 slow={placesSlow}
                 error={placesError}
@@ -368,7 +364,7 @@ export function SessionView({ sessionId, onHome }: Props) {
         </div>
       </aside>
 
-      <main className={`map-wrap ${mapExpanded ? 'expanded' : ''}`} ref={mapRef}>
+      <main className={`map-wrap ${mapExpanded ? 'expanded' : ''}`}>
         <MeetMap
           people={people}
           plan={plan}
@@ -378,6 +374,7 @@ export function SessionView({ sessionId, onHome }: Props) {
           places={people.length > 1 ? places : []}
           selectedPlaceId={selectedPlaceId}
           onSelectPlace={selectPlace}
+          onClosePlace={closePlace}
         />
         {phone && (
           <button

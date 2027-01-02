@@ -1,9 +1,11 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { CATEGORIES, type CategoryId, type Place, describe } from '../lib/places'
-import { formatDistance, type LatLng, type SearchArea } from '../lib/geo'
+import { distanceMeters, formatDistance, type SearchArea } from '../lib/geo'
 import { CATEGORY_COLORS } from '../lib/colors'
 import { isOpenAt } from '../lib/hours'
 import { rankPlaces, type SortMode } from '../lib/rank'
+import { defaultMode, type TravelMode } from '../lib/route'
+import { Trips, type Traveler } from './Trips'
 
 interface Props {
   area: SearchArea
@@ -12,8 +14,8 @@ interface Props {
   nearbyRadius: number | null
   onNearbyRadius: (r: number | null) => void
   places: Place[]
-  /** Everyone's address, to rank places by the longest trip anyone makes. */
-  people: LatLng[]
+  /** Everyone's address, to rank places and show each person's trip. */
+  people: Traveler[]
   loading: boolean
   /** The search has been running for a while. */
   slow?: boolean
@@ -47,6 +49,15 @@ export function PlacesPanel(props: Props) {
   const { area, categories, places, loading, error } = props
   const [sort, setSort] = useState<SortMode>('best')
   const ranked = useMemo(() => rankPlaces(places, props.people, sort), [places, props.people, sort])
+  // null until someone picks a way to travel, so each place gets a sensible guess.
+  const [mode, setMode] = useState<TravelMode | null>(null)
+  const listRef = useRef<HTMLUListElement>(null)
+  // A place picked on the map: bring it into view in the list (not on phones,
+  // where the list is below the map and jumping the page would be confusing).
+  useEffect(() => {
+    if (!props.selectedPlaceId || window.matchMedia('(max-width: 820px)').matches) return
+    listRef.current?.querySelector('li.open')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+  }, [props.selectedPlaceId])
   // "Open now" labels refresh every minute.
   const [now, setNow] = useState(() => new Date())
   useEffect(() => {
@@ -141,14 +152,16 @@ export function PlacesPanel(props: Props) {
       ) : places.length === 0 ? (
         <p className="empty">Nothing found here. Try more kinds of places, or search a wider circle.</p>
       ) : (
-        <ul className="place-list reveal">
+        <ul className="place-list reveal" ref={listRef}>
           {ranked.slice(0, SHOW).map((p) => {
             const open = isOpenAt(p.openingHours, now)
+            const selected = p.id === props.selectedPlaceId
             return (
-              <li key={p.id}>
+              <li key={p.id} className={selected ? 'open' : ''}>
                 <button
                   type="button"
-                  className={`place ${p.id === props.selectedPlaceId ? 'selected' : ''}`}
+                  className={`place ${selected ? 'selected' : ''}`}
+                  aria-expanded={selected}
                   onClick={() => props.onSelectPlace(p.id)}
                 >
                   <span className="place-dot" style={{ background: CATEGORY_COLORS[p.category] }} aria-hidden="true" />
@@ -162,6 +175,14 @@ export function PlacesPanel(props: Props) {
                   </span>
                   <span className="place-dist">{formatDistance(p.distanceM)}</span>
                 </button>
+                {selected && (
+                  <Trips
+                    to={p.location}
+                    people={props.people}
+                    mode={mode ?? defaultMode(props.people.map((x) => distanceMeters(x, p.location)))}
+                    onMode={setMode}
+                  />
+                )}
               </li>
             )
           })}

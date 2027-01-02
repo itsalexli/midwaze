@@ -22,6 +22,8 @@ interface Props {
   places: Place[]
   selectedPlaceId: string | null
   onSelectPlace: (id: string | null) => void
+  /** A place's popup closed: unselect it, unless another place was picked meanwhile. */
+  onClosePlace: (id: string) => void
 }
 
 const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -52,7 +54,10 @@ function FitToGroup({ people, area }: { people: Participant[]; area: SearchArea 
 function FocusPlace({ place, markers }: { place: Place | undefined; markers: React.RefObject<Map<string, L.CircleMarker>> }) {
   const map = useMap()
   useEffect(() => {
-    if (!place) return
+    if (!place) {
+      map.closePopup()
+      return
+    }
     const zoom = Math.max(map.getZoom(), 16)
     if (reducedMotion()) map.setView([place.location.lat, place.location.lng], zoom)
     else map.flyTo([place.location.lat, place.location.lng], zoom, { duration: 0.6 })
@@ -109,7 +114,7 @@ function TouchGestures({ touchScroll, expanded, onHint }: { touchScroll: boolean
   return null
 }
 
-export function MeetMap({ people, plan, area: areaProp, touchScroll = false, expanded = false, places, selectedPlaceId, onSelectPlace }: Props) {
+export function MeetMap({ people, plan, area: areaProp, touchScroll = false, expanded = false, places, selectedPlaceId, onSelectPlace, onClosePlace }: Props) {
   const markers = useRef(new Map<string, L.CircleMarker>())
   const selected = places.find((p) => p.id === selectedPlaceId)
   const area = areaProp ?? plan?.area ?? null
@@ -186,7 +191,7 @@ export function MeetMap({ people, plan, area: areaProp, touchScroll = false, exp
             if (m) markers.current.set(pl.id, m)
             else markers.current.delete(pl.id)
           }}
-          eventHandlers={{ click: () => onSelectPlace(pl.id), popupclose: () => onSelectPlace(null) }}
+          eventHandlers={{ click: () => onSelectPlace(pl.id), popupclose: () => onClosePlace(pl.id) }}
         >
           <Popup>
             <PlacePopup place={pl} />
