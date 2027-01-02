@@ -7,7 +7,7 @@ import type { MeetingPlan, SearchArea } from '../lib/geo'
 import { formatDistance } from '../lib/geo'
 import type { Participant } from '../lib/store'
 import { type Place, describe } from '../lib/places'
-import { CATEGORY_COLORS, colorFor } from '../lib/colors'
+import { colorFor, placeColor } from '../lib/colors'
 import { midpointIcon, personIcon } from '../lib/mapIcons'
 
 interface Props {
@@ -180,11 +180,11 @@ export function MeetMap({ people, plan, area: areaProp, touchScroll = false, exp
         <CircleMarker
           key={pl.id}
           center={[pl.location.lat, pl.location.lng]}
-          radius={pl.id === selectedPlaceId ? 9 : 5.5}
+          radius={pl.id === selectedPlaceId ? 9 : pl.category === 'custom' ? 7 : 5.5}
           pathOptions={{
-            color: pl.id === selectedPlaceId ? '#E43424' : '#fff',
-            weight: pl.id === selectedPlaceId ? 3 : 1.5,
-            fillColor: CATEGORY_COLORS[pl.category],
+            color: pl.id === selectedPlaceId ? '#E43424' : pl.category === 'custom' ? '#1F1F1F' : '#fff',
+            weight: pl.id === selectedPlaceId || pl.category === 'custom' ? 3 : 1.5,
+            fillColor: placeColor(pl),
             fillOpacity: 1,
           }}
           ref={(m) => {

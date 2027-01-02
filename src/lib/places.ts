@@ -27,7 +27,8 @@ export const CATEGORIES: Category[] = [
 export interface Place {
   id: string
   name: string
-  category: CategoryId
+  /** custom: a place someone searched for by name or address. */
+  category: CategoryId | 'custom'
   location: LatLng
   distanceM: number // from the midpoint
   address?: string

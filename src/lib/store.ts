@@ -9,12 +9,32 @@ export interface Participant {
   created_at: string
 }
 
+/** Enough about a place to show it on the shortlist, even once it's out of the current search. */
+export interface PickedPlace {
+  name: string
+  lat: number
+  lng: number
+  /** restaurant, cafe, fun, or custom for a place someone searched for. */
+  category: string
+  kind?: string
+  address?: string
+}
+
+export interface Vote {
+  participant_id: string
+  place_id: string
+  place: PickedPlace
+  created_at: string
+}
+
 export interface Session {
   id: string
   title: string | null
   /** 4-digit room code; null for meetups made before codes existed. */
   code?: string | null
   participants: Participant[]
+  /** Missing when the database hasn't had supabase/migrations/004 yet: voting is then hidden. */
+  votes?: Vote[]
 }
 
 export interface CreatedSession {
@@ -38,6 +58,8 @@ export interface SessionStore {
   getSession(id: string): Promise<Session | null>
   addParticipant(sessionId: string, p: NewParticipant): Promise<Participant>
   removeParticipant(sessionId: string, participantId: string): Promise<void>
+  /** Votes for a place, or takes the vote back. Resolves to true when the person now has a vote on it. */
+  toggleVote(sessionId: string, participantId: string, placeId: string, place: PickedPlace): Promise<boolean>
   /** Calls back whenever someone else changes the session. Returns an unsubscribe function. */
   subscribe(sessionId: string, onChange: () => void): () => void
 }
@@ -115,6 +137,18 @@ class SupabaseStore implements SessionStore {
     await this.ping(sessionId)
   }
 
+  async toggleVote(sessionId: string, participantId: string, placeId: string, place: PickedPlace) {
+    const { data, error } = await this.client.rpc('toggle_vote', {
+      p_session: sessionId,
+      p_participant: participantId,
+      p_place_id: placeId,
+      p_place: place,
+    })
+    if (error) throw friendly(error.message)
+    await this.ping(sessionId)
+    return data as boolean
+  }
+
   /**
    * One channel per session for the life of the page. Listeners come and go;
    * the channel stays, which avoids tearing it down and re-joining the same
@@ -187,7 +221,8 @@ class LocalStore implements SessionStore {
   }
 
   async getSession(id: string) {
-    return this.read(id)
+    const s = this.read(id)
+    return s ? { ...s, votes: s.votes ?? [] } : null
   }
 
   async addParticipant(sessionId: string, p: NewParticipant) {
@@ -204,7 +239,23 @@ class LocalStore implements SessionStore {
     const s = this.read(sessionId)
     if (!s) return
     s.participants = s.participants.filter((p) => p.id !== participantId)
+    s.votes = (s.votes ?? []).filter((v) => v.participant_id !== participantId)
     this.write(s)
+  }
+
+  async toggleVote(sessionId: string, participantId: string, placeId: string, place: PickedPlace) {
+    const s = this.read(sessionId)
+    if (!s) throw new Error('This meetup no longer exists.')
+    if (!s.participants.some((p) => p.id === participantId)) throw new Error('Add your address to this meetup to vote.')
+    const votes = s.votes ?? []
+    const mine = (v: Vote) => v.participant_id === participantId && v.place_id === placeId
+    const had = votes.some(mine)
+    if (!had && new Set(votes.map((v) => v.place_id)).size >= 30) throw new Error('The shortlist is full (30 places).')
+    s.votes = had
+      ? votes.filter((v) => !mine(v))
+      : [...votes, { participant_id: participantId, place_id: placeId, place, created_at: new Date().toISOString() }]
+    this.write(s)
+    return !had
   }
 
   subscribe(sessionId: string, onChange: () => void) {

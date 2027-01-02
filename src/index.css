@@ -554,6 +554,25 @@ select { padding: 0.55rem 0; cursor: pointer; appearance: none; background: no-r
 .trip-loading { width: 7rem; height: 0.7rem; background: linear-gradient(90deg, #f3f3f3, var(--concrete), #f3f3f3); background-size: 200% 100%; animation: shimmer 1.2s infinite; }
 .trip-error { margin: 0.3rem 0 0; color: var(--mid); font-size: 0.85rem; }
 .link-btn { border: 0; background: none; padding: 0; color: var(--ink); text-decoration: underline; }
+
+/* Search for any place, the pinned result, and the shortlist. */
+.place-search { margin: 0 0 1.1rem; }
+.place-dot.hollow { box-shadow: inset 0 0 0 2px var(--ink); }
+.place.selected .place-dot.hollow { box-shadow: inset 0 0 0 2px #fff; background: transparent !important; }
+.place-list.pinned, .place-list.picks { margin-bottom: 1.1rem; border-top: 1px solid var(--rule-soft); }
+.place-list > li.pinned-actions { border: 0; text-align: right; padding: 0.35rem 0.25rem 0; font-size: 0.8rem; color: var(--mid); }
+.list-label { margin: 0 0 0.35rem; font-size: 0.78rem; font-weight: 400; color: var(--mid); }
+.heart { width: 14px; height: 14px; flex: none; }
+.place-votes { display: inline-flex; align-items: center; gap: 0.25rem; font-size: 0.82rem; font-variant-numeric: tabular-nums; color: var(--red); }
+.place.selected .place-votes { color: #fff; }
+.vote-row { display: flex; align-items: center; flex-wrap: wrap; gap: 0.7rem; margin-top: 0.55rem; padding-top: 0.6rem; border-top: 1px solid var(--rule-soft); }
+.vote-btn { display: inline-flex; align-items: center; gap: 0.4rem; min-height: 34px; padding: 0 0.8rem; border: 1px solid var(--ink); background: none; font-size: 0.85rem; }
+.vote-btn:hover:not(:disabled) { background: var(--concrete); }
+.vote-btn.on { background: var(--ink); color: #fff; }
+.vote-btn.on .heart { color: var(--red); }
+.voters { display: inline-flex; gap: 0.25rem; }
+.vote-hint { font-size: 0.8rem; color: var(--mid); }
+.vote-hint.error { color: var(--red-dark); flex-basis: 100%; }
 .credit { font-size: 0.68rem; color: var(--mid); margin: 1.4rem 0 0; }
 
 /* ---------- map */
@@ -677,6 +696,7 @@ select { padding: 0.55rem 0; cursor: pointer; appearance: none; background: no-r
   .trip-modes { gap: 0.5rem; margin-left: -0.5rem; }
   .trip-modes button { padding: 0.6rem 0.5rem; font-size: 0.88rem; }
   .trip-list a { min-height: 40px; }
+  .vote-btn { min-height: 44px; }
   :root { --header-h: calc(52px + env(safe-area-inset-top)); }
   html, body, #root { height: auto; min-height: 100%; }
   body { -webkit-tap-highlight-color: transparent; overscroll-behavior-y: none; }

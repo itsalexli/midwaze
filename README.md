@@ -172,3 +172,10 @@ After `supabase/schema.sql`, run `supabase/migrations/002_codes_and_limits.sql` 
 - rate limits, counted inside the database: 10 new meetups per person per hour (300 site-wide), 20 code lookups per person per 10 minutes (1,000 site-wide), 60 people added or removed per person per hour.
 
 Until it runs, the app falls back to creating meetups without codes.
+
+
+## Picks and votes
+
+Run `supabase/migrations/004_picks_and_votes.sql` in the Supabase SQL Editor after 002 and 003 (safe to run again). It adds a `votes` table and a `toggle_vote` function, and returns votes from `get_session`. Each person can vote for any number of places, once each; the shortlist holds up to 30 places.
+
+Until it runs, the app hides voting. Everything else works as before.

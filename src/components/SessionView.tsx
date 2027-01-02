@@ -8,6 +8,7 @@ import { CATEGORIES, findPlaces, findPlacesOrWiden, type CategoryId, type Place 
 import { me, store, MAX_PARTICIPANTS, type Session } from '../lib/store'
 import { colorFor } from '../lib/colors'
 import type { AddressSuggestion } from '../lib/geocode'
+import { customPlace, pickToPlace, shortlist, toPicked } from '../lib/picks'
 
 interface Props {
   sessionId: string
@@ -44,6 +45,7 @@ export function SessionView({ sessionId, onHome }: Props) {
   const [placesSlow, setPlacesSlow] = useState(false)
   const [retry, setRetry] = useState(0)
   const [selectedPlaceId, setSelectedPlaceId] = useState<string | null>(null)
+  const [custom, setCustom] = useState<Place | null>(null)
   const [tab, setTab] = useState<'people' | 'places'>('people')
   const [searchedArea, setSearchedArea] = useState<SearchArea | null>(null)
   const [mapExpanded, setMapExpanded] = useState(false)
@@ -107,6 +109,31 @@ export function SessionView({ sessionId, onHome }: Props) {
     () => (people.length ? planMeeting(people.map((p) => ({ lat: p.lat, lng: p.lng })), nearbyRadius ?? undefined) : null),
     [people, nearbyRadius],
   )
+
+  // The shortlist, with each pick as a Place: the search result when it's in
+  // the current results (it has hours), otherwise rebuilt from the vote.
+  const picks = useMemo(() => {
+    if (!plan) return []
+    const found = new Map(places.map((p) => [p.id, p]))
+    const who = new Map(people.map((p, i) => [p.id, { id: p.id, name: p.name, color: colorFor(i) }]))
+    return shortlist(session?.votes ?? [], people).map((pk) => ({
+      place: found.get(pk.id) ?? (custom?.id === pk.id ? custom : pickToPlace(pk, plan.midpoint)),
+      voters: pk.voters.map((id) => who.get(id)!),
+    }))
+  }, [session, people, places, plan, custom])
+
+  // Everything the map shows: the search results, plus picks and a searched
+  // place that aren't among them.
+  const mapPlaces = useMemo(() => {
+    if (people.length < 2) return []
+    const ids = new Set(places.map((p) => p.id))
+    const extra = [...picks.map((pk) => pk.place), ...(custom ? [custom] : [])].filter((p) => {
+      if (ids.has(p.id)) return false
+      ids.add(p.id)
+      return true
+    })
+    return extra.length ? [...places, ...extra] : places
+  }, [places, picks, custom, people.length])
 
   // A stable key for the search, so it only reruns when the area or the filters really change.
   const searchKey = useMemo(() => {
@@ -206,6 +233,23 @@ export function SessionView({ sessionId, onHome }: Props) {
   // Picking from the list opens everyone's trips right there, so the page
   // stays put; tapping the open place again closes it.
   const selectPlaceFromList = (id: string) => setSelectedPlaceId((cur) => (cur === id ? null : id))
+  const chooseCustom = (s: AddressSuggestion | null) => {
+    if (!s || !plan) {
+      setCustom(null)
+      setSelectedPlaceId((cur) => (cur?.startsWith('custom:') ? null : cur))
+      return
+    }
+    const p = customPlace(s, plan.midpoint)
+    setCustom(p)
+    setSelectedPlaceId(p.id)
+  }
+
+  const toggleVote = async (p: Place) => {
+    if (!myId) return
+    await store.toggleVote(sessionId, myId, p.id, toPicked(p))
+    await refresh()
+  }
+
   const closePlace = (id: string) => setSelectedPlaceId((cur) => (cur === id ? null : cur))
 
   // The browser tab shows which meetup this is.
@@ -356,6 +400,13 @@ export function SessionView({ sessionId, onHome }: Props) {
                 onRetry={() => setRetry((r) => r + 1)}
                 selectedPlaceId={selectedPlaceId}
                 onSelectPlace={selectPlaceFromList}
+                midpoint={plan.midpoint}
+                custom={custom}
+                onCustom={chooseCustom}
+                picks={picks}
+                voting={session?.votes === undefined ? 'off' : iAmIn ? 'on' : 'join'}
+                myId={myId}
+                onVote={toggleVote}
               />
             ) : (
               <p className="empty">Add at least two people to find places in the middle.</p>
@@ -371,7 +422,7 @@ export function SessionView({ sessionId, onHome }: Props) {
           area={searchedArea ?? plan?.area}
           touchScroll={phone}
           expanded={mapExpanded}
-          places={people.length > 1 ? places : []}
+          places={mapPlaces}
           selectedPlaceId={selectedPlaceId}
           onSelectPlace={selectPlace}
           onClosePlace={closePlace}

@@ -7,10 +7,12 @@ interface Props {
   onChange: (value: AddressSuggestion | null) => void
   near?: LatLng
   placeholder?: string
+  /** What a screen reader calls the box. */
+  label?: string
 }
 
 /** A search-as-you-type address box with keyboard support, like Google Maps'. */
-export function AddressInput({ value, onChange, near, placeholder }: Props) {
+export function AddressInput({ value, onChange, near, placeholder, label }: Props) {
   const [text, setText] = useState(value?.label ?? '')
   const [results, setResults] = useState<AddressSuggestion[]>([])
   const [open, setOpen] = useState(false)
@@ -106,7 +108,7 @@ export function AddressInput({ value, onChange, near, placeholder }: Props) {
           spellCheck={false}
           enterKeyHint="search"
           placeholder={placeholder ?? 'Start typing an address'}
-          aria-label="Address"
+          aria-label={label ?? 'Address'}
           value={text}
           onChange={(e) => {
             setText(e.target.value)

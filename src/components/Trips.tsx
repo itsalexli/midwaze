@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { formatDistance, type LatLng } from '../lib/geo'
 import { TRAVEL_MODES, cachedTrips, directionsUrl, formatDuration, tripsTo, type Trip, type TravelMode } from '../lib/route'
 
@@ -12,12 +12,14 @@ interface Props {
   people: Traveler[]
   mode: TravelMode
   onMode: (m: TravelMode) => void
+  /** Shown under the trips, e.g. the vote button. */
+  children?: ReactNode
 }
 
 type State = { key: string; trips: (Trip | null)[] | null; failed: boolean }
 
 /** Each person's trip to the picked place: road distance and time. */
-export function Trips({ to, people, mode, onMode }: Props) {
+export function Trips({ to, people, mode, onMode, children }: Props) {
   const [retry, setRetry] = useState(0)
   // Includes retry, so trying again shows the loading bars instead of the old error.
   const key = `${mode}|${to.lat},${to.lng}|${people.map((p) => `${p.lat},${p.lng}`).join(';')}|${retry}`
@@ -91,6 +93,7 @@ export function Trips({ to, people, mode, onMode }: Props) {
           })}
         </ul>
       )}
+      {children}
     </div>
   )
 }
