@@ -13,56 +13,97 @@ export interface Trip {
   durationS: number
 }
 
-// Free OSRM servers run by FOSSGIS on OpenStreetMap data. One request gets
-// everyone's trip to the place at once.
-const PROFILE: Record<TravelMode, string> = { drive: 'car', bike: 'bike', walk: 'foot' }
-const serversFor = (mode: TravelMode) => [
-  `https://routing.openstreetmap.de/routed-${PROFILE[mode]}/table/v1/driving/`,
-  // The OSRM demo server only has cars, so it only backs up driving.
-  ...(mode === 'drive' ? ['https://router.project-osrm.org/table/v1/driving/'] : []),
-]
+// Free routing servers on OpenStreetMap data, tried in order. Each answers
+// everyone's trip to the place in one request.
+interface Server {
+  url: (from: LatLng[], to: LatLng) => string
+  read: (data: unknown, n: number) => (Trip | null)[]
+}
+
+const coord = (p: LatLng) => `${p.lng.toFixed(5)},${p.lat.toFixed(5)}`
+
+/** OSRM, run by FOSSGIS (all modes) and by the OSRM project (cars only). */
+function osrm(base: string): Server {
+  return {
+    url: (from, to) =>
+      `${base}${[...from, to].map(coord).join(';')}?sources=${from.map((_, i) => i).join(';')}&destinations=${from.length}&annotations=duration,distance`,
+    read: (data, n) => {
+      const d = data as { code?: string; durations?: (number | null)[][]; distances?: (number | null)[][] }
+      if (d.code !== 'Ok' || !d.durations || !d.distances) throw new Error('Routing failed')
+      return Array.from({ length: n }, (_, i) => {
+        const durationS = d.durations![i]?.[0]
+        const distanceM = d.distances![i]?.[0]
+        return durationS == null || distanceM == null ? null : { durationS, distanceM }
+      })
+    },
+  }
+}
+
+/** Valhalla, run by FOSSGIS. Quick, and much less strict about how often it's asked. */
+function valhalla(costing: string): Server {
+  return {
+    url: (from, to) => {
+      const at = (p: LatLng) => ({ lat: +p.lat.toFixed(5), lon: +p.lng.toFixed(5) })
+      const body = { sources: from.map(at), targets: [at(to)], costing, units: 'kilometers' }
+      return `https://valhalla1.openstreetmap.de/sources_to_targets?json=${encodeURIComponent(JSON.stringify(body))}`
+    },
+    read: (data, n) => {
+      const rows = (data as { sources_to_targets?: { time: number | null; distance: number | null }[][] }).sources_to_targets
+      if (!rows) throw new Error('Routing failed')
+      return Array.from({ length: n }, (_, i) => {
+        const cell = rows[i]?.[0]
+        return cell?.time == null || cell.distance == null ? null : { durationS: cell.time, distanceM: cell.distance * 1000 }
+      })
+    },
+  }
+}
+
+const SERVERS: Record<TravelMode, Server[]> = {
+  drive: [
+    osrm('https://routing.openstreetmap.de/routed-car/table/v1/driving/'),
+    osrm('https://router.project-osrm.org/table/v1/driving/'),
+    valhalla('auto'),
+  ],
+  // FOSSGIS's OSRM bike and foot servers only allow a request every few
+  // seconds, so they're the backup.
+  bike: [valhalla('bicycle'), osrm('https://routing.openstreetmap.de/routed-bike/table/v1/driving/')],
+  walk: [valhalla('pedestrian'), osrm('https://routing.openstreetmap.de/routed-foot/table/v1/driving/')],
+}
 
 const cache = new Map<string, (Trip | null)[]>()
-const coord = (p: LatLng) => `${p.lng.toFixed(5)},${p.lat.toFixed(5)}`
+const cacheKey = (from: LatLng[], to: LatLng, mode: TravelMode) => `${mode}|${[...from, to].map(coord).join(';')}`
 
 /** Already fetched, so it can show without waiting. */
 export function cachedTrips(from: LatLng[], to: LatLng, mode: TravelMode): (Trip | null)[] | undefined {
-  return cache.get(`${mode}|${[...from, to].map(coord).join(';')}`)
+  return cache.get(cacheKey(from, to, mode))
 }
 
 /** Road distance and time from each person to the place. null where no route was found. */
 export async function tripsTo(from: LatLng[], to: LatLng, mode: TravelMode, signal?: AbortSignal): Promise<(Trip | null)[]> {
   if (from.length === 0) return []
-  const coords = [...from, to].map(coord).join(';')
-  const key = `${mode}|${coords}`
+  const key = cacheKey(from, to, mode)
   const hit = cache.get(key)
   if (hit) return hit
 
-  const sources = from.map((_, i) => i).join(';')
-  const query = `${coords}?sources=${sources}&destinations=${from.length}&annotations=duration,distance`
   let lastError: unknown
-  const servers = serversFor(mode)
-  for (const [n, base] of servers.entries()) {
+  const servers = SERVERS[mode]
+  for (const [n, server] of servers.entries()) {
+    const last = n === servers.length - 1
     // The free servers are sometimes slow: give up on one sooner when there's another to try.
     const ctrl = new AbortController()
     const stop = () => ctrl.abort()
     signal?.addEventListener('abort', stop)
-    const timer = setTimeout(stop, n < servers.length - 1 ? 6000 : 20000)
+    const timer = setTimeout(stop, last ? 20000 : 6000)
     try {
-      let res = await fetch(base + query, { signal: ctrl.signal })
-      // Too many requests: the free servers ask for a short pause, so try once more after one.
-      if (res.status === 429) {
+      const url = server.url(from, to)
+      let res = await fetch(url, { signal: ctrl.signal })
+      // Too many requests and nowhere else to ask: pause briefly and try once more.
+      if (res.status === 429 && last) {
         await new Promise((ok) => setTimeout(ok, 1500))
-        res = await fetch(base + query, { signal: ctrl.signal })
+        res = await fetch(url, { signal: ctrl.signal })
       }
       if (!res.ok) throw new Error(`Routing failed (${res.status})`)
-      const data = (await res.json()) as { code: string; durations?: (number | null)[][]; distances?: (number | null)[][] }
-      if (data.code !== 'Ok' || !data.durations || !data.distances) throw new Error('Routing failed')
-      const trips = from.map((_, i) => {
-        const durationS = data.durations![i]?.[0]
-        const distanceM = data.distances![i]?.[0]
-        return durationS == null || distanceM == null ? null : { durationS, distanceM }
-      })
+      const trips = server.read(await res.json(), from.length)
       cache.set(key, trips)
       return trips
     } catch (err) {
